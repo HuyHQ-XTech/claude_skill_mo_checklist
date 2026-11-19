@@ -1,5 +1,40 @@
 # CHANGELOG — skill mo-checklist
 
+## 2.3.0 — 2026-11-13
+
+Viết lại `EXT-NATIVE-POOL` theo spec mới của MO **"Native Pool FO: Rule, Load & Case"** (@Andiez, 10/11/2026). Chuẩn
+chuyển từ A052 sang **A013**, đối chiếu ở `origin/v1.3.0` @`8c5875d`; nhánh này chưa merge `main`.
+
+- **Phạm vi:** pool phủ mọi native của app: FO (Language, Select, Onboard, FSN, Native Preparing), Splash, màn trong app,
+  dialog, màn resume. Ngoài pool: inter, app open, banner, native full splash.
+- **Luật mới:**
+  - mỗi slot 1 ô chủ;
+  - ô đang load hoặc có ad thì load là no-op, kể cả FORCED;
+  - ad sống 55 phút kể cả đã hiện;
+  - gate POLITE / FORCED kiểm 1 lần cho mỗi lượt;
+  - giữ chỗ cho ad preload; Native Preparing không cho mượn, không đi mượn;
+  - mượn chéo native thường ↔ FSN, vẽ bằng layout của slot;
+  - click NONE; refresh khi quay lại màn;
+  - đóng băng màn dưới màn resume; `endFo`.
+- **RC:** nhóm `native_fo_config`, gồm `native_pool_enabled`, `force_call_ads_full_ob`, `native_impression_1_pixel`,
+  `force_call_carousel`. `native_pool_logic` của A052 thành alias. `lock_swipe_ob` bỏ khỏi `rc_keys`: spec mới không có
+  khoá vuốt.
+- Recipe chuyển sang `inapp-ads.md` § EXT-NATIVE-POOL (nhóm `ads`). Recipe trỏ tới `CLAUDE.md` của A013 (§ FO native
+  pool, § Welcome resume luật 7) làm tài liệu sống, kèm:
+  - các điểm A013 lệch spec có chủ đích;
+  - biến thể ở A014, A048, a037, A052;
+  - tương tác với MO-37..39, 45..47, 54..60, 62, 64..67, 93, 98;
+  - QC theo case 1–11 của spec.
+- `audit.py`:
+  - Dò `NativePool` / `native_pool_enabled`. Đủ dấu hiệu khi có thêm `endFo` + `beginResume`, tức đã phủ toàn app + màn
+    resume.
+  - Máy chưa có commit chuẩn (đang ở bản cũ hơn hoặc nhánh khác, vd A013 local `v1.2.9`, chuẩn ở `origin/v1.3.0`): audit
+    báo commit đó nằm ở nhánh nào và nhắc đọc bằng `git show`. Trước đây audit báo nhầm là "file chuẩn đã đổi".
+- `open-questions.md`:
+  - Q54: preload FSN đã hiện thì reload như A013, hay no-op như spec;
+  - Q55: app có pool bản cũ thì nâng lên spec mới, hay giữ.
+- `onboarding.md`, `language.md`, `select.md`: phần Tổng quan ghi rõ luồng nạp ad là khi pool tắt, và trỏ tới mục mới.
+
 ## 2.2.0 — 2026-10-23
 
 Thêm mục ngoài sheet sau khi gộp RC ở A052 Horae Tarot v1.0.3 (đối chiếu A052 `b3701fb`, xtechads 1.8.3).

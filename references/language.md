@@ -23,6 +23,9 @@ Recipe chuẩn cho nhóm `language`: MO-32..MO-42, MO-86, MO-94, MO-98, DEV-6, D
    - Done / Save / Confirm / click ad (`next_screen`) → ghi `languageSelected`, gọi
      `LanguageManager.updateLanguage`, rồi đi `AdsManager.nextLanguage` (RC `language_next`).
 4. Ngôn ngữ chỉ được áp khi xác nhận ở Alt. Trước đó app chạy theo ngôn ngữ máy.
+5. Các bước nạp ad ở trên là khi **native pool tắt**. A013 bản mới (RC `native_fo_config.native_pool_enabled` = true):
+   Language claim POLITE lúc vào, Alt claim FORCED lúc mở và mỗi lần tap; click native NONE (MO-37..39 không còn tác
+   dụng); buffer MO-98 chỉ chạy khi pool tắt. Xem `inapp-ads.md` § EXT-NATIVE-POOL.
 
 **Class / file chính (A013)**
 - `common/LanguageManager.kt` — class `LanguageManager`.

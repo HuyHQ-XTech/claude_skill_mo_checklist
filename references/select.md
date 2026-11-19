@@ -28,6 +28,9 @@ Recipe chuẩn cho nhóm `select`: MO-43..MO-51, DEV-10, CC-4.
 5. **Skip** (`select_btn_skip`) ở Select / Select Alt → **ScrNativePreparing**
    (`ui/screen/select/NativePreparingScreen.kt` → `ui/base/NativeFullPreparingView.kt`, native full màn
    `native_preparing`, đếm ngược rồi tự qua) → `nextSelect`.
+6. Các bước nạp ad ở trên là khi **native pool tắt**. Pool bật (A013 bản mới): bước trước preload, mỗi màn claim ad của
+   nó lúc vào (FORCED, POLITE khi `force_call_ads_full_ob` = false), không reset ad; Native Preparing nạp FORCED lúc bấm
+   Skip, không mượn cũng không cho mượn; click NONE (MO-45..47 không còn tác dụng). Xem `inapp-ads.md` § EXT-NATIVE-POOL.
 
 **Class / file chính (A013)**
 - `ui/screen/select/view/SelectContent.kt` — composable `SelectContent` (nút Continue, chọn placement, nút

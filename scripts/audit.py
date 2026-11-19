@@ -135,7 +135,14 @@ class Freshness:
             return None
         changed = self.changed(commit)
         if changed is None:
-            return f"không có commit {commit} trong repo này — không kiểm được độ mới của recipe"
+            return (f"không có commit {commit} trong repo này (chưa `git fetch`?) — không kiểm được độ mới của recipe")
+        if git(self.repo, "merge-base", "--is-ancestor", commit, "HEAD") is None:
+            # Máy đang ở bản cũ hơn / nhánh khác: diff với commit chuẩn chỉ ra phần máy còn thiếu, không phải phần đã đổi.
+            refs = git(self.repo, "branch", "-a", "--contains", commit, "--format=%(refname:short)") or ""
+            names = [r for r in refs.splitlines() if r and not r.endswith("HEAD")][:3]
+            where = f" (có ở {', '.join(names)})" if names else ""
+            return (f"↺ HEAD chưa chứa commit chuẩn {commit}{where}: máy đang ở bản cũ hơn hoặc nhánh khác → đọc file "
+                    f"chuẩn bằng `git show <nhánh>:<file>` (không checkout), không so được độ mới")
         moved, edited = [], []
         for f in can["files"]:
             rel = self.resolve(f)

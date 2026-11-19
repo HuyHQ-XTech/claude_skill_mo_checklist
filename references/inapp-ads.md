@@ -25,6 +25,8 @@
   - Tìm theo symbol (`grep -rn`) và luôn đọc code A013 bản hiện tại.
 - **App không dùng SDK** (có `ads/base/BaseAds.kt` riêng): A028, a036, a041.
 - **Loading trước ad full-screen** (inter in-app + app resume): mục ngoài sheet, xem § EXT-AD-LOADING ở cuối file.
+- **Native pool** (mọi native của app dùng chung 1 pool, mượn ad, POLITE / FORCED): mục ngoài sheet, xem
+  § EXT-NATIVE-POOL ở cuối file.
 
 ## MO-79 — Toast / notification sau khi click ad (+ RC delay)
 
@@ -565,6 +567,285 @@
   - Trigger inter lúc có ad: loading khoảng `time_show_loading_ads` rồi mới tới ad; logcat `overlay_show` `OvlAdsLoading`.
   - Trigger lúc chưa có ad: đi tiếp ngay, không loading.
   - Home → nền → mở lại: loading hiện ngay, tắt khi ad hiện. No-fill: tắt ngay khi nạp hụt. Mạng chậm: tắt khi hết `timeout`. Cả 2 ca không có ad.
+
+## EXT-NATIVE-POOL — Native pool dùng chung cho mọi native của app (mượn ad, POLITE / FORCED) — ngoài sheet
+
+> Không có dòng trong sheet MO nên không có MO-ID. Skill nhận mục này qua prompt ("native pool", "mượn ad", "pool
+> native", "1 lượt load"…). Nguồn chính: spec **"Native Pool FO: Rule, Load & Case"** của MO (@Andiez, cập nhật
+> 10/11/2026, PDF). Spec này thay spec "Shared native pool — design" của ticket A052 P5210 (10/2026), bản chỉ phủ
+> Language/Onboard (xem "Biến thể" dưới). Dòng dán sheet MO ghi `EXT-NATIVE-POOL (ngoài sheet)`. Chuẩn: **A013**.
+
+- **Yêu cầu** (spec 10/11/2026):
+  - 1 pool cho **mọi native của app**:
+    - các màn FO: Language, Language Alt, Select, Select Alt, Select Loading, Native Preparing, các trang Onboard,
+      trang FSN;
+    - các màn trong app và dialog;
+    - native của Splash;
+    - native của màn resume.
+  - Ngoài pool: inter, app open, banner, native full splash.
+  - Mỗi slot có 1 **ô chủ** (1 placement, có thể kèm nameSpace). Ô thứ 2 cùng placement (buffer, trang 2 carousel) là
+    ô riêng. Mỗi ô giữ tối đa 1 ad.
+  - Slot chưa có ad hợp lệ thì **mượn** ad của ô khác và vẽ bằng layout của slot mình. Impression, click, doanh thu
+    vẫn ghi cho `ad_unit_name` của ô gốc; `ad_placement` theo màn đang hiện.
+  - Load có 2 kiểu:
+    - **POLITE**: có ô nào đang load thì bỏ luôn;
+    - **FORCED**: luôn load.
+  - RC `native_fo_config.native_pool_enabled` bật/tắt tất cả. Tắt thì mọi native chạy như trước khi có pool.
+- **Nghiệm thu**:
+  1. **Vòng đời:**
+     - Pool tạo lazy ở lần đầu có code chạm vào khi RC bật, thường ngay ở Splash.
+     - RC tắt thì không bao giờ tạo. Mọi chỗ hỏi "pool bật?" đọc RC, không chạm object pool.
+     - Tạo pool không tự load: chỉ claim / preload / refresh mới load.
+     - Pool sống tới khi process chết. Vào Home không reset ad. `endFo` chỉ bỏ giữ chỗ của các màn FO user không tới.
+  2. **Ô:**
+     - Ô đang load hoặc đang giữ ad còn hạn thì mọi lệnh load là no-op, kể cả FORCED (tap ngôn ngữ nhiều lần ở Alt
+       vẫn chỉ 1 ad).
+     - Chỉ refresh (`reload`) mới thay được ad đã hiện hoặc đã fail. SDK không load lại ad chưa hiện.
+     - Ad ở trong ô tới khi bị refresh đè, hoặc quá **55 phút** kể từ lúc fill, kể cả ad đã hiện. Pool tự tính tuổi, vì
+       `isExpired` của SDK chỉ áp cho ad chưa hiện.
+  3. **Gate:**
+     - Gate đóng khi có ô bất kỳ `LOADING` / `TIMEOUT`, tính cả lượt FORCED. A013 tính thêm unit all price (`_all`),
+       dù unit này nằm ngoài pool.
+     - Gate đóng thì POLITE bị **bỏ hẳn**: không xếp hàng, gate mở lại cũng không tự load.
+     - Nhiều ô trong 1 lượt chỉ kiểm gate 1 lần, POLITE đi hết hoặc bỏ hết. Ví dụ: preload 2 ô của màn sau, claim trang
+       onboard + preload FSN kế, các slot cùng 1 màn.
+     - Placement tắt trong `ads_config` là no-op.
+  4. **Chọn ad.** Mỗi slot chọn lại mỗi khi pool đổi, và chỉ khi màn ở `STARTED` trở lên. Ad quá 55 phút bị loại
+     trước. Thứ tự:
+     1. ad của chính ô chủ, kể cả đã hiện;
+     2. ad chưa hiện mới nhất (theo lúc fill);
+     3. ad đã hiện mới nhất (theo lúc impression);
+     4. shimmer: ô chủ đang load thì shimmer SDK; pool có ô đang load thì shimmer theo layout của slot;
+     5. không ai load thì ẩn slot.
+
+     Ad tươi thắng ad đã hiện: slot đang mượn ad đã hiện thì đổi sang ngay khi pool có ad chưa hiện. Ad bị đổi ra không
+     bị huỷ.
+  5. **Không cho mượn:**
+     - ad mà chủ đang có mặt trên màn, kể cả khi chủ chưa kịp vẽ;
+     - ad đang nằm ở slot khác: 1 `NativeAd` chỉ ở 1 view; 2 slot dựng cùng 1 lượt không lấy trùng ad;
+     - ad preload đang giữ chỗ cho màn / trang sau, tới khi slot đó xuất hiện hoặc hết FO;
+     - Native Preparing: không cho mượn, cũng không đi mượn.
+  6. **Trường hợp riêng:**
+     - Refresh fail: slot giữ view ô của mình, không đổi sang ad mượn.
+     - Trang 1px (`native_impression_1_pixel`): chỉ vẽ ad của chính nó, không mượn, không refresh.
+     - Màn resume che màn dưới: slot màn dưới đóng băng, không nhận ad mới. Slot đã nhường ad vẽ khoảng trống cùng
+       chiều cao để layout không xê dịch.
+  7. **Render:**
+     - Ad của ô: view SDK với layout của ô.
+     - Ad mượn: inflate layout + theme của slot (theo `ads_config`) rồi bind dữ liệu ad. Không tự reload lúc resume,
+       không chạy action click.
+     - Cùng ad và view còn thì không bind lại. Đổi ad thì tạo `NativeAdView` mới, không `destroy` `NativeAd` cũ.
+     - Layout do slot quyết định: ad nào cũng hiện được ở slot nào, kể cả giữa layout thường và full screen.
+     - Premium hoặc chưa consent: ẩn.
+     - Mỗi chỗ vẽ native rẽ nhánh theo RC: pool bật → view pool; tắt → đúng view có trước khi có pool. View pool không
+       tự kiểm RC.
+  8. **Ai request, khi nào.** `*` = FORCED khi `force_call_ads_full_ob = true` (mặc định); `false` thì vẫn các request
+     đó nhưng POLITE.
+     - **Splash:** native Splash load cùng inter. Preload FORCED* bước kế nếu là Select / Onboard / Home (Home: 2 ô,
+       giữ chỗ từ lúc hiện inter splash). Bước kế là Language thì không preload.
+     - **Language:** claim POLITE lúc vào màn.
+     - **Language Alt:** claim FORCED lúc mở và mỗi lần tap ngôn ngữ (no-op khi đã có ad). Lúc mở thì preload bước kế
+       FORCED*.
+     - **Language và Language Alt khi quay lại:** refresh FORCED nếu slot đang vẽ ad của mình, rồi claim POLITE.
+     - **Select:** claim + preload Select Alt, thêm Native Preparing khi Skip hiện (FORCED*).
+     - **Select Alt:** claim + preload Select Loading. Đổi lựa chọn thì refresh ô.
+     - **Select Loading:** claim + preload trang onboard đầu + FSN.
+     - **Native Preparing:** request lúc bấm Skip, luôn FORCED.
+     - **Onboard**, mỗi lần tới 1 trang: claim trang hiện tại + preload FSN kế, 1 lượt FORCED*.
+       - Không load trang trước / sau thường.
+       - FSN chưa có (preload fail) thì trang ngay trước nó preload lại.
+       - Lướt ngược về trang cũ: claim là no-op, trang hiện lại ad của nó.
+     - **Trang onboard cuối:** preload FORCED 2 ô Home nếu đi thẳng Home. Còn màn giới thiệu tính năng thì không preload.
+     - **Màn giới thiệu tính năng, Home, màn trong app, dialog:** claim POLITE lúc slot vào màn, gom cả màn 1 lượt,
+       không preload. Home gọi thêm `endFo`.
+  9. **Click:** mọi ad trong pool, của mình hay mượn, là **NONE**: không `next_screen`, không reload, không reload all
+     price. Quay lại màn thì refresh thay ad vừa bị click.
+  10. **Quay lại màn** (resume lần 2 trở đi, back về màn cũng tính):
+      - Slot đang vẽ ad của mình: refresh FORCED. Ad cũ ở lại tới khi ad mới về.
+      - Lần đầu vào màn, và lúc trang pager vừa thành trang hiện tại: không refresh.
+      - Slot đang mượn: không refresh.
+  11. **Màn resume** (app có ScrResume, RC `resume_config.resume_type` = `welcome`):
+      - Rời app không request gì.
+      - Mở màn resume thì refresh native resume FORCED. Slot chọn theo thứ tự: native resume (kể cả đã hiện) → ad màn
+        dưới vừa hiện → ad chưa hiện mới nhất → ad đã hiện mới nhất. Nhờ vậy luôn có ad hiện ngay.
+      - Màn dưới đóng băng trong lúc màn resume hiện, không có impression.
+      - Đóng màn resume: màn dưới lấy lại ad và refresh ad đã hiện của nó. Không refresh native resume lúc đóng.
+      - Ad full screen còn đè lúc quay lại: chờ ad tắt hẳn rồi mới mở màn resume, tối đa 10 s.
+      - Click ad rồi quay lại vẫn mở màn resume, trừ click trên màn native full screen hoặc trên chính màn resume.
+  12. **`native_pool_enabled = false`:**
+      - Không tạo pool.
+      - Mỗi màn tự load bằng view SDK, reload lúc resume, preload như trước.
+      - Click theo `actionClicked`.
+      - Màn resume load native riêng.
+      - Onboard load trang trước / hiện tại / sau mỗi lần đổi trang.
+- **SDK** (xtechads, đối chiếu 1.8.6 ở A013): **không có pool**.
+  - `NativeBannerGroupView` chỉ vẽ ad của unit nó nhận, với layout của placement đã load (tới SDK 1.9.1 chưa có tham số
+    layout). View tự `loadAd` lúc vào composition và lúc `ON_RESUME` khi nameSpace để `reloadWhenResume: true`. Action
+    click chạy theo `actionClicked` sau resume.
+  - `NativeAd` và layout của placement / adunit **bị ẩn khỏi Kotlin** (SDK ship không kèm Kotlin metadata). A013 đọc qua
+    1 file Java (`ads/SdkNative.java`). Đổi bản SDK mà member bị đổi tên thì build gãy đúng ở file đó; R8 đổi tên cả hai
+    nên bản release an toàn.
+  - Ad mượn bind bằng `NativeAdUtil.populateUnifiedNativeAdView`, cùng binder `NativeBannerGroupView` dùng.
+  - Listener impression / click / revenue gắn vào `NativeAd` lúc load, nên ad mượn vẫn log cho unit gốc.
+  - Cách cũ của A052 (xtechads 1.8.3): lấy không được `NativeAd`, nên vẽ ad mượn bằng chính view SDK của unit cho mượn.
+    Layout khi đó theo placement gốc, không theo slot, lệch spec mới.
+- **Chuẩn = A013.** Đọc **code bản mới nhất**: pool đang làm trên nhánh version, có thể chưa merge `main`. Lúc đối chiếu
+  (13/11/2026) code mới nhất ở `origin/v1.3.0` @`8c5875d`. Đọc bằng `git fetch` rồi `git show origin/<nhánh>:<file>`,
+  **không checkout** trong repo người khác đang làm.
+  - **Đọc trước** `CLAUDE.md` của A013. Đây là tài liệu sống của chính app ref: luật, quyết định, cách test.
+    - § "FO native pool": luật 0–6 và kết quả test.
+    - § "Welcome resume": luật 7 (native resume trong pool).
+    - § "Reload all price after a native ad click": chỉ áp khi pool tắt.
+    - § "Buffer ad on LanguageAlt / SelectAlt".
+  - Đường dẫn tính từ `app/src/main/java/com/example/a013_recovery/`:
+    - `ads/NativePool.kt`: toàn bộ logic, không phụ thuộc màn (unit test `NativePoolTest`).
+      - `request`: POLITE / FORCED, `reload`, nhiều unit 1 lượt.
+      - `claim` / `flushClaims`: gom claim cùng frame, kiểm gate 1 lần.
+      - `preload` / `reserve`: giữ chỗ. `newSlot` / `dispose`: slot đăng ký ô chủ.
+      - `pick` / `choose`: thứ tự chọn. `pickCarousel`: carousel.
+      - `hold` / `release`, `drawsOwn`, `isFree`.
+      - `endFo`; `beginResume` / `endResume` / `isLentToResume`.
+      - `hasAd` (tuổi 55 phút, `MAX_AD_AGE_MS`); `isLoading` / `anyLoading` (gate, gồm `gateUnits`).
+      - `init` bọc `onClicked` của từng unit để click NONE.
+    - `ads/NativePoolView.kt`:
+      - `rememberPoolPick`: chọn + giữ ad, refresh khi quay lại màn;
+      - `PoolNative`: slot màn trong app, claim lúc vào;
+      - `PoolNativeView`: slot FO / carousel / resume;
+      - `PoolShimmer`, `CoveredNativeView`, `NativeUnitView`, `BorrowedNativeView` (vẽ ad mượn bằng layout của slot).
+    - `ads/AdsManager.kt`:
+      - `nativePool`: khai các unit, `fullScreenUnits` (Native Preparing), `freshOnPreload`, `gateUnits`, `isEnabled`;
+      - `inAppUnits`, `poolEnabled`, `drawsInPool`;
+      - `requestNative`, `loadInApp`, `preloadNative`, `requestOnboardPage`, `refreshNative`;
+      - `forceObSelect`, `forceCarousel`, `clickActionOf`;
+      - `preloadAdsFO` (pool bật thì bỏ qua Language, Onboard Feature, Home), `preloadFirstFsob`, `resumeNativeSource`.
+    - `ads/NativeObAdSlot.kt`: slot Language / Onboard lúc pool **tắt** (giữ reload all price sau click).
+    - `ads/NativeCarousel.kt`: carousel 2 trang Language / Alt, phần mở rộng A013.
+    - `ads/WelcomeResume.kt` (`NativeSource`), `ui/screen/resume/HeldLifecycleOwner.kt`,
+      `ui/screen/resume/WelcomeResumeScreen.kt`.
+    - `domain/preference/SharedPrefs.kt`: `RcGroup` `native_fo_config` và `resume_config`.
+    - Call site (khoảng 35 file: Language, Select, Onboard, Home, Scan, dialog…): `git grep -nE` với
+      `PoolNative\(|PoolNativeView\(|requestOnboardPage|requestNative\(|preloadNative\(`.
+- **Remote config**: parameter JSON `native_fo_config` (String, `RcGroup`). Field của pool:
+  - `native_pool_enabled` (Boolean, `true`): bật pool cho toàn app, kèm resume và click NONE.
+  - `force_call_ads_full_ob` (Boolean, `true`): native Onboard / Select đi FORCED; `false` = vẫn các request đó nhưng
+    POLITE. Refresh lúc quay lại màn và Native Preparing lúc Skip luôn FORCED.
+  - `native_impression_1_pixel` (Boolean, A013 `true`; spec ghi "do app đặt"): trang onboard kề chừa 1px để có
+    impression trước (MO-64..67). Độc lập với `native_pool_enabled`.
+  - `force_call_carousel` (Boolean, `true`): chỉ khi app có carousel Language (RC phẳng `carousel_1_language`). Mọi
+    request của carousel đi FORCED; `false` = carousel giữ gate POLITE.
+  - Cùng group nhưng thuộc mục khác: `click_reload_all_price`, `language_alt_submit_delay`, `language_alt_after_delay`.
+  - **`ads_config`:**
+    - Mọi nameSpace native trong pool để `reloadWhenResume: false`, vì pool tự refresh. Để `true` thì view SDK load
+      thêm 1 lượt ngoài pool, không qua gate.
+    - Bản `ads_config` trên Firebase thắng bản bundled: báo MO sửa trên Firebase.
+    - `actionClicked` không còn tác dụng khi pool bật, nhưng vẫn giữ cho lúc pool tắt. Không dùng `disable` cho
+      nameSpace pool: unit bị reset rồi bị claim lại.
+  - Tên key: spec đã đặt tên, nên dùng tên của spec. App đang có key cũ (A052 `native_pool_logic`) thì hỏi user giữ key
+    cũ hay chuyển sang key của spec (Q55).
+- **Cách làm** (app chưa có pool):
+  1. **Hỏi trước khi code**, vì pool đổi hành vi ad đã ship. Hỏi:
+     - phạm vi: cả app như spec, hay chỉ FO;
+     - app có màn resume (`resume_config`) không; không có thì bỏ nghiệm thu 11;
+     - có carousel Language không;
+     - default `force_call_ads_full_ob` và `native_impression_1_pixel`;
+     - có theo A013 ở điểm lệch spec không (Q54).
+  2. Đọc A013 `CLAUDE.md` § FO native pool rồi `ads/NativePool.kt` bản mới nhất.
+     - Logic class không phụ thuộc màn: port theo đúng cấu trúc, chỉ đổi danh sách unit theo placement của app.
+     - Port cả unit test.
+  3. Thêm các field vào `native_fo_config`. App đã gom RC thì thêm vào group đang có, theo EXT-RC-GROUP. Getter
+     `poolEnabled` đọc RC, không chạm pool.
+  4. Khai pool lazy trong `AdsManager`:
+     - danh sách unit: mọi native trừ native full splash;
+     - Native Preparing vào `fullScreenUnits`;
+     - unit all price vào gate.
+  5. Rẽ nhánh mọi chỗ vẽ native: `poolEnabled` → view pool; tắt → giữ nguyên view cũ, không sửa nhánh cũ.
+     - Slot có unit có thể nằm ngoài pool (trang FSN vẽ ad dư của native full splash): rẽ theo `drawsInPool(unit)`.
+     - Cờ pool lấy qua Koin ở đầu composable, hoặc trong guard `LocalInspectionMode`, để Content còn `@Preview` được.
+  6. Thay preload FO cũ bằng claim / preload theo nghiệm thu 8 (pool bật thì `preloadAdsFO` bỏ qua các bước không
+     preload). Bỏ reset ad trên đường đi (`resetAdsBeforeSelect`, lúc vào Home…); vào Home gọi `endFo`.
+  7. Ad mượn: vẽ bằng layout + theme của slot. Kiểm bản SDK của app: member đọc qua Java có thể khác tên. SDK mới có
+     API lấy `NativeAd` / layout thì dùng API đó.
+  8. Nối phần còn lại:
+     - click NONE;
+     - refresh lúc quay lại màn (chỉ resume lần 2 trở đi);
+     - trang 1px;
+     - đóng băng màn dưới màn resume, nếu app có màn resume.
+  9. Sửa `ads_config` bundled (`reloadWhenResume: false` cho mọi nameSpace pool), và báo MO sửa bản trên Firebase.
+  10. Verify trên máy:
+      - pool bật và tắt, có carousel và không;
+      - `force_call_ads_full_ob` cả `true` lẫn `false`;
+      - đi hết case 1–11 ở QC.
+
+  **App đã có pool bản cũ:**
+  - Audit theo nghiệm thu ở trên và lập bảng khác biệt so với A013.
+  - Hỏi user nâng lên spec mới hay giữ (Q55). Không tự gỡ tính năng đang ship.
+- **Tương tác với mục khác khi pool bật:**
+  - MO-37/38/39, MO-45/46/47, MO-54..60, MO-93: action sau click không còn tác dụng, vì click NONE. Giữ code cho lúc
+    pool tắt.
+  - MO-41, MO-50, MO-62 (cấu hình reload): pool tự refresh. Claim trang onboard không bị chặn bởi RC `reload_ob*` /
+    `reload_fsn` cũ, vì claim chỉ load ô đang thiếu ad. `reloadWhenResume` phải `false`.
+  - MO-64..67 (impression 1px): giữ qua `native_impression_1_pixel`. Trang 1px chỉ vẽ ad của nó.
+  - MO-98 (buffer Language Alt): chỉ chạy khi pool tắt. Pool bật thì ad không đổi theo ngôn ngữ mới; ô buffer vẫn là ô
+    riêng trong pool.
+  - Native full splash (MO-59 / FSN): ngoài pool. Trang FSN mượn ad dư của native full splash theo đường riêng.
+  - Welcome resume (`resume_config`): `native_resume` là 1 ô trong pool.
+  - Reload all price sau click (A013 P4898, unit `_all`): chỉ khi pool tắt. Unit `_all` vẫn tính vào gate.
+- **A013 lệch spec** (đã chốt với user A013; ghi lại để không "sửa" nhầm):
+  - `freshOnPreload` (11/11/2026): preload trang FSN / Native Preparing đang ở trạng thái IMPRESSED thì reload để có ad
+    mới, như cửa sổ 3 trang lúc pool tắt. Spec coi đây là no-op. App khác: Q54.
+  - Carousel Language (`carousel_1_language`, `force_call_carousel`): ngoài spec, port từ A048.
+- **Biến thể ở app khác** (đối chiếu 13/11/2026 trên nhánh đang checkout ở máy, có thể không phải bản mới nhất):
+  - A014 (v1.4.4): cùng họ A013 (`NativePool`, `native_fo_config`), đã có `endFo`, `beginResume`, `inAppUnits`.
+  - A048 (v1.0.5), a037 (v1.1.6): `NativePool` cùng họ nhưng mới phủ FO. Chưa có `endFo`, pool cho màn resume, in-app.
+  - A052 (v1.0.3): `NativeAdPool` theo spec cũ P5210. Khác spec mới:
+    - RC phẳng `native_pool_logic`;
+    - chia 2 nhóm template (native vừa / full screen), không mượn chéo;
+    - load soft / urgent;
+    - nạp sẵn 1 trang kế;
+    - FSN tự sang trang sau 10 s;
+    - RC `lock_swipe_ob` khoá vuốt Onboard.
+
+    Spec mới không có FSN tự sang trang và khoá vuốt: app nào đã có thì giữ, không thêm cho app mới.
+- **Bẫy** (A013 10–11/2026, A052 10/2026):
+  - Chạm object pool để hỏi bật/tắt là tạo pool ngay cả khi RC tắt. Luôn đọc RC.
+  - Kiểm gate từng ô trong 1 lượt: ô đầu vừa load đã đóng gate, các ô sau luôn bị bỏ (Home có 2 native).
+  - Slot đăng ký ô chủ bằng `RememberObserver`, không dùng `DisposableEffect`. Trang pager dựng sẵn rồi bỏ đi bị
+    abandoned: `DisposableEffect` không chạy, slot chặn ad của chủ mãi.
+  - 2 view cùng 1 `NativeAd`: AdMob tính cho view gắn sau cùng, view cũ `destroy` có thể gỡ luôn bản mới. Owner chờ slot
+    đang mượn nhả ad (1 lượt chọn) rồi mới vẽ.
+  - `reloadWhenResume: true` trên nameSpace pool: view SDK tự load ngoài pool, thành 2 impression mỗi lần vào màn.
+  - Màn dưới resume trong lúc ScrResume đang hiện: native reload sau overlay, có impression không ai thấy, log sai
+    `screen_name`. A013 dùng lifecycle owner giữ màn dưới ở `STARTED`, quyết định ngay lúc event đến;
+    `rememberLifecycleOwner(maxLifecycle)` chặn trễ 1 frame.
+  - Refresh lúc trang pager vừa thành trang hiện tại sẽ thay ad user vừa thấy (đã gặp ở Ob1 và trang FS).
+  - Loading card của carousel phải cao bằng ad sắp hiện (`CoveredNativeView`), không thì layout nhảy khi ad về.
+  - Slot không có gì để vẽ thì không compose view SDK: view sẽ tự load unit lúc resume, ngoài pool.
+  - Placement tắt trong `ads_config` (`isEnable: false`) thì slot không vẽ gì: không mượn, không shimmer.
+- **QC** (theo case của spec; A013 log bằng `adb logcat NativePool:D TrackingEvent:D`: `request <placement> force=…`,
+  `drop […]`, `clear, kept […]`):
+  - **Chuẩn bị ad:**
+    - Bản test fill đều nên khó thấy case mượn. Ưu tiên bản release có ad thật.
+    - Hoặc làm như A013 `CLAUDE.md` luật 6: trỏ nameSpace pool vào sample unit của Google + `useLocalAdsConfig`, test
+      xong trả lại.
+  - **Case 1, 3 (Language → Alt):**
+    - Language vào màn: mượn ad Splash hoặc shimmer, rồi đổi sang ad của mình.
+    - Tap ngôn ngữ: Alt mượn ad Language, rồi đổi sang ad Alt.
+    - Ad preload cho bước kế không bị Alt mượn.
+  - **Case 2:** Language fail hết thì mượn ad Splash; không có gì thì ẩn. Không retry tới khi Language resume lại.
+  - **Case 4–6 (Onboard):**
+    - Trang đầu và trang FSN có sẵn ad. Trang sau mượn rồi đổi khi ad của trang về.
+    - Lướt ngược: hiện lại ad cũ, không request mới.
+    - Đổi trang không load trang trước / sau thường.
+  - **Case 7 (Home):** user cũ có ad ngay sau inter splash. Log `clear, kept […]` lúc vào Home.
+  - **Case 8:**
+    - Back hoặc ra nền rồi về: slot đang vẽ ad của mình refresh, ad cũ ở tới khi ad mới về. Slot đang mượn không
+      refresh.
+    - Click ad: không sang màn, không reload; quay lại thì có ad mới.
+  - **Case 9:** `resume_type = welcome`, ra nền rồi về. ScrResume hiện ngay 1 ad. Màn dưới không có impression trong
+    lúc ScrResume mở.
+  - **Case 10:** `force_call_ads_full_ob = false`: thấy `drop […]` ở các preload, nhưng màn nào cũng vẫn có ad của mình.
+  - **Case 11:** `native_pool_enabled = false`: không còn log `NativePool`; ad, click, resume chạy như bản trước.
+  - **Trước release:** soát `ads_config` trên Firebase: mọi nameSpace pool đều `reloadWhenResume: false`.
 
 ## CC-2 — Bắt xem N reward ad mới được dùng tính năng (ứng viên)
 
