@@ -5,7 +5,7 @@ description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app A
 
 # mo-checklist — làm MO checklist đồng bộ cho các app Android xTech
 
-Phiên bản **2.3.0** (2026-11-13) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
+Phiên bản **2.4.0** (2026-11-19) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
 kéo bản mới (xem `README.md`).
 
 Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket lại "Ref" một app khác. Skill này là
@@ -49,6 +49,7 @@ bản hiện tại trên máy**. Lý do: A013 còn cập nhật liên tục, cod
 | `/mo-checklist audit` · `/mo-checklist audit noti` | app hiện tại đang có/thiếu mục nào |
 | `/mo-checklist explain MO-78` | giải thích mục cho PO/QC/dev |
 | `/mo-checklist gộp RC` | apply `EXT-RC-GROUP`: hỏi cách đặt tên field (giống key RC cũ / tên mới rút gọn), gộp, in RC đã chỉnh |
+| `/mo-checklist cập nhật RC v1.0.4 vào sheet` (kèm file `.xlsx` checklist PO) | ghi key RC mới / đổi của version vào tab "Remote config": Meaning ngắn dạng liệt kê, ghi chú version chỉ ở cột Version note; cách làm ở `references/conventions.md` §7 |
 | `/mo-checklist update-catalog <file.xlsx>` | (bảo trì) đồng bộ catalog khi MO sửa sheet |
 | `/mo-checklist update` | kéo bản skill mới nhất từ repo chung + in CHANGELOG mới |
 

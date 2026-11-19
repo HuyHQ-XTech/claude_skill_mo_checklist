@@ -37,8 +37,7 @@ Kèm theo:
 - Mục MO thêm hoặc đổi key RC thì cập nhật **tài liệu RC của app** trong cùng commit. Khung mẫu: a037
   `docs/remote-config-group.md`, A049 `docs/features/remote-config.md` — bảng key (kiểu, ai đọc: App/SDK, từ phiên
   bản), quy tắc từng field, thời điểm có hiệu lực, bẫy, test case. Sheet "Remote config" trong file checklist PO
-  của app: key SDK để trên, key app để dưới; cột Version note = phiên bản bắt đầu có key, key SDK thêm "(SDK)" (A049:
-  "Từ v1.0.1 (SDK)").
+  của app: cách ghi ở §7.
 
 ## 2. Tên chuẩn A013 (ảnh chụp lúc viết — lệch thì theo code A013 hiện tại)
 
@@ -200,3 +199,68 @@ Diff: git -C <repo> diff (hoặc đường dẫn patch nếu làm trong worktree
 Dòng cho sheet MO: MO-95 | Noti lock screen | a036 v1.1.1 | Done | chờ QC
 (mục ngoài sheet: EXT-AD-LOADING (ngoài sheet) | Loading trước ad full-screen | a049 v1.0.1 | Done | …)
 ```
+
+## 7. Ghi RC vào sheet "Remote config" của file checklist PO
+
+Dùng khi user nhờ "cập nhật RC của version vào sheet" (file `.xlsx` checklist PO của app, tab "Remote config", cột
+Key · Type · Default · Meaning · Version note). Sheet là của PO/MO: chỉ ghi khi user yêu cầu, sheet online (Lark, Google)
+thì hỏi trước khi ghi.
+
+**Lấy danh sách thay đổi của version:**
+- Base = nhánh version trước (nhánh stacked thì là nhánh cha chưa merge, vd `origin/v1.0.3`).
+- Diff `SharedPrefs` + các nhóm `RcGroup` giữa base và HEAD:
+  - key mới;
+  - key đổi default;
+  - key đổi tên hoặc kiểu;
+  - key bị gỡ.
+- Đối chiếu `docs/features/remote-config.md` của app.
+- Diff placement / nameSpace của `app/config/ads_config.json` để cập nhật dòng `ads_config`.
+- Key có trong code nhưng sheet còn thiếu từ các version trước: liệt kê và hỏi user có thêm không.
+
+**Cách ghi từng cột (user chốt 19/11/2026, A049):**
+- **Key / Type / Default:**
+  - Type theo cách sheet đang ghi (`String`, `Long`, `Boolean`, `JSON`).
+  - Default = giá trị app dùng khi chưa có RC. JSON viết 1 dòng.
+- **Meaning:** thật ngắn, liệt kê, PO/MO đọc lướt là hiểu (user nhắc "chữ còn nhiều quá", 19/11/2026).
+  - Tối đa khoảng 3 dòng; JSON nhiều field thì 1 dòng mỗi field. Mỗi dòng khoảng 60 ký tự trở xuống.
+  - Dòng đầu: key điều khiển cái gì, vd `Cách nạp reward_all:`.
+  - Các dòng sau: giá trị → tác dụng, vd `home = nạp sẵn khi vào app`, `free_chat_limit: cứ N câu trả lời hiện 1 inter
+    (0 = tắt)`.
+  - Chỉ nêu cái PO cần để chọn giá trị. Bỏ:
+    - điều kiện biên, hành vi khi lỗi hay khi thiếu ad;
+    - thời điểm có hiệu lực;
+    - hướng dẫn MO;
+    - tên ad unit / namespace.
+    Chi tiết đó nằm ở tài liệu RC của app.
+  - KHÔNG ghi ở cột này: số version ("từ v1.0.4", "trước v1.0.4", "mặc định đổi ở…"), mã ticket, ngày, lịch sử ("bản
+    trước đọc nhầm key…"), chi tiết code / SDK (tên class, cơ chế cache).
+- **Version note:** mọi ghi chú phiên bản nằm ở đây, cũng ngắn.
+  - Key mới: `Từ vX (Pxxxx)`; key SDK thêm `(SDK)`.
+  - Thay đổi sau đó nối thêm sau dấu `;`. Vd `Từ v1.0.1; v1.0.4: mặc định button → home (P6204)`, `v1.0.4: thêm
+    inter_ai_chat, bỏ 3 placement backup splash`.
+  - Ghi chú lịch sử đáng biết (đổi tên key, bản cũ đọc key khác) cũng để ở đây, 1 cụm ngắn.
+- **Vị trí:** key SDK để trên, key app để dưới. Dòng mới thêm vào cuối bảng, không chèn giữa (chèn phải đánh số lại cả
+  phần dưới).
+  - Key đổi default hoặc đổi nghĩa: sửa đúng ô trên dòng cũ, không thêm dòng.
+  - Key bị gỡ: hỏi user xoá dòng hay ghi "Gỡ ở vX" vào Version note.
+- **Đánh dấu:** dòng mới và ô đã sửa tô nền cam (`#F4B084`) để PO thấy phần thay đổi (user yêu cầu 18/11/2026).
+
+**Ghi file `.xlsx` an toàn:**
+- Sao lưu file gốc cạnh file (`<tên> (backup trước RC vX).xlsx`) trước khi ghi.
+- Không lưu lại file bằng openpyxl: nó làm mất ảnh, comment, threaded comment, metadata. Sửa thẳng XML của đúng
+  sheet trong zip:
+  - giá trị ghi dạng inline string;
+  - style nền cam = clone `xf` của ô dữ liệu kèm 1 `fill` mới trong `styles.xml`;
+  - các entry khác của zip giữ nguyên từng byte.
+- Tìm dòng bằng mọi thứ tự thuộc tính: thẻ `row` có thể mang `ht` / `customHeight` trước `r`. Tìm thiếu thì tạo dòng
+  trùng, Excel báo file lỗi (đã gặp 18/11 ở A049).
+- Dòng chỉ có vài ô (vd chỉ có cột E) thì chèn ô còn thiếu đúng thứ tự cột.
+- Ô có hyperlink tự sinh (Lark / Excel tự nhận package `com.xxx` hay URL ví dụ thành link): khi viết lại mà bỏ chữ đó
+  thì xoá thẻ `hyperlink` của ô, không thì ô mới vẫn bấm ra link cũ.
+- User nhờ rút gọn cả dòng cũ thì áp đúng luật cột như trên: chuyển mã ticket, nguồn sheet sang Version note; ghi chú
+  trạng thái tạm thời (vd app chưa có trên AppsFlyer) bỏ khỏi sheet và báo user.
+- Đọc lại sau khi ghi:
+  - chỉ entry định sửa thay đổi;
+  - không có dòng trùng hay sai thứ tự;
+  - giá trị và màu đúng;
+  - hyperlink cũ còn nguyên.

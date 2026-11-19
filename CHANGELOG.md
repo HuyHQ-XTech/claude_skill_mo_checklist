@@ -1,5 +1,23 @@
 # CHANGELOG — skill mo-checklist
 
+## 2.4.0 — 2026-11-19
+
+Thêm cách ghi RC của một version vào tab "Remote config" của file checklist PO (`references/conventions.md` §7; dòng mới
+trong bảng "Cách gọi" của `SKILL.md`). Rút từ lần cập nhật sheet A049 v1.0.3–v1.0.4.
+
+- **Cột Meaning:** thật ngắn, dạng liệt kê.
+  - Khoảng 3 dòng, mỗi dòng ≤ ~60 ký tự: key điều khiển gì, rồi mỗi giá trị / field → tác dụng.
+  - Bỏ điều kiện biên, hành vi khi lỗi, hướng dẫn MO, tên ad unit.
+  - Không ghi số version, mã ticket, ngày, lịch sử hay chi tiết code.
+- **Cột Version note:** chứa mọi ghi chú phiên bản, cũng ngắn. Vd `Từ v1.0.1; v1.0.4: mặc định button → home (P6204)`.
+- **Lấy thay đổi:** diff `SharedPrefs` / `RcGroup` + `ads_config.json` so với nhánh version trước, rồi đối chiếu tài
+  liệu RC của app. Key còn thiếu từ version trước thì hỏi user.
+- **Đánh dấu:** dòng mới và ô đã sửa tô nền cam.
+- **Ghi `.xlsx` an toàn:**
+  - sao lưu file gốc trước khi ghi;
+  - sửa thẳng XML của sheet, không lưu bằng openpyxl (mất ảnh, comment);
+  - tìm thẻ `row` theo mọi thứ tự thuộc tính để không tạo dòng trùng.
+
 ## 2.3.0 — 2026-11-13
 
 Viết lại `EXT-NATIVE-POOL` theo spec mới của MO **"Native Pool FO: Rule, Load & Case"** (@Andiez, 10/11/2026). Chuẩn
