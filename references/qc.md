@@ -17,6 +17,8 @@ Trong các lệnh dưới, `$P` = applicationId của app (lấy từ `detect_st
   đang chạy.
 - **`ads_config` cũng là một key RC.** Sửa placement/unit/layout thì sửa trên Firebase, không phải file
   trong repo. File `app/config/ads_config.json` chỉ là default lúc build (được mã hoá vào assets).
+  - Trước khi gửi file cho QC: gộp file local với bản đang chạy trên Firebase (`/mo-checklist qc-docs`,
+    `conventions.md` §8), để file không đè mất phần MO đã sửa trên Firebase.
   - Bản trên Firebase **thay nguyên file**. Thiếu placement, thiếu nameSpace, hoặc nameSpace không có adunit thì
     `AdGroupUnit.enable` = false: vị trí đó không có ad mà không báo lỗi. Mục MO thêm placement phải báo MO thêm
     cả nameSpace + placement vào bản Firebase (vd A049 `native_popup_lang`).

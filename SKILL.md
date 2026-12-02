@@ -1,11 +1,11 @@
 ---
 name: mo-checklist
-description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app Android xTech theo MỘT cách chuẩn chung (ref mặc định A013 + SDK xtechads). Dùng khi user gõ /mo-checklist, nhắc "MO checklist", "MO tactic/tatic", "làm MO", "check MO", "MO request", gọi mục bằng ID kiểu "MO-82", "MO checklist 82", "checklist MO 88 + 90", hoặc nêu tên một tactic MO như noti lock screen, pinned/kill-app/daily/win-back/shortcut noti, uninstall shortcut, widget, open with, splash ads, language/language alt, select alt, onboard native full, toast sau click ads, inter khi back/vuốt, preload inter theo interval, loading trước inter/ads, rating, gộp RC / gộp key Remote Config vào JSON theo màn. Hỗ trợ làm 1 mục lẻ trong app đã có MO cũ, audit app còn thiếu mục nào, giải thích mục cho PO/QC, cập nhật catalog khi MO thêm mục, và tự cập nhật bản skill mới (/mo-checklist update). KHÔNG dùng để tạo app mới (init-base-project), chỉ sửa ads_config/placement (skill ads), hay xử lý bug ticket chung (product-hub).
+description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app Android xTech theo MỘT cách chuẩn chung (ref mặc định A013 + SDK xtechads). Dùng khi user gõ /mo-checklist, nhắc "MO checklist", "MO tactic/tatic", "làm MO", "check MO", "MO request", gọi mục bằng ID kiểu "MO-82", "MO checklist 82", "checklist MO 88 + 90", hoặc nêu tên một tactic MO như noti lock screen, pinned/kill-app/daily/win-back/shortcut noti, uninstall shortcut, widget, open with, splash ads, language/language alt, select alt, onboard native full, toast sau click ads, inter khi back/vuốt, preload inter theo interval, loading trước inter/ads, rating, gộp RC / gộp key Remote Config vào JSON theo màn. Hỗ trợ làm 1 mục lẻ trong app đã có MO cũ, chuẩn bị tài liệu cho QC sau khi xong task của version (/mo-checklist qc-docs: đồng bộ ads_config local với bản đang chạy trên Firebase rồi báo gửi lại cho QC, cập nhật tab Remote config của file checklist .xlsx), audit app còn thiếu mục nào, giải thích mục cho PO/QC, cập nhật catalog khi MO thêm mục, và tự cập nhật bản skill mới (/mo-checklist update). KHÔNG dùng để tạo app mới (init-base-project), chỉ sửa ads_config/placement (skill ads), hay xử lý bug ticket chung (product-hub).
 ---
 
 # mo-checklist — làm MO checklist đồng bộ cho các app Android xTech
 
-Phiên bản **2.4.0** (2026-11-19) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
+Phiên bản **2.5.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
 kéo bản mới (xem `README.md`).
 
 Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket lại "Ref" một app khác. Skill này là
@@ -19,7 +19,7 @@ Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket 
 | `references/stack-adapt.md` | Áp recipe cho app không dùng SDK, XML/Fragment, Hilt, multi-module. |
 | `references/qc.md` | Thao tác QC dùng chung (đổi RC, đổi giờ, dark mode, adb). |
 | `references/open-questions.md` | Câu hỏi MO/PO chưa chốt (Q1–Q55) và **mặc định skill dùng trong lúc chờ**. |
-| `scripts/` | `catalog.py` (tìm/hiển thị mục), `detect_stack.py` (stack app, JDK gợi ý, lệnh verify), `audit.py` (dò mục đã có/thiếu, so 2 app), `sheet_diff.py` (đồng bộ khi MO sửa sheet). |
+| `scripts/` | `catalog.py` (tìm/hiển thị mục), `detect_stack.py` (stack app, JDK gợi ý, lệnh verify), `audit.py` (dò mục đã có/thiếu, so 2 app), `sheet_diff.py` (đồng bộ khi MO sửa sheet), `ads_config_sync.py` (gộp ads_config local với bản Firebase), `rc_sheet.py` (đọc/ghi tab Remote config của file checklist). |
 | `apps.json` | Mã app → tên thư mục + `remote` để clone. Thư mục chứa các repo: env `MO_APPS_ROOT` → `local.json` (`{"root": "…"}`, riêng từng máy, không commit) → thư mục cha của repo đang mở. |
 | `assets/` | Ảnh minh hoạ trích từ sheet (`refs/MO-<dòng>-n.jpg`), copy noti theo app (`noti-content.md`). |
 
@@ -50,6 +50,7 @@ bản hiện tại trên máy**. Lý do: A013 còn cập nhật liên tục, cod
 | `/mo-checklist explain MO-78` | giải thích mục cho PO/QC/dev |
 | `/mo-checklist gộp RC` | apply `EXT-RC-GROUP`: hỏi cách đặt tên field (giống key RC cũ / tên mới rút gọn), gộp, in RC đã chỉnh |
 | `/mo-checklist cập nhật RC v1.0.4 vào sheet` (kèm file `.xlsx` checklist PO) | ghi key RC mới / đổi của version vào tab "Remote config": Meaning ngắn dạng liệt kê, ghi chú version chỉ ở cột Version note; cách làm ở `references/conventions.md` §7 |
+| `/mo-checklist qc-docs` · `/mo-checklist qc-docs v1.3.0 @"<checklist>.xlsx"` · "chuẩn bị tài liệu QC" | **qc-docs**: sau khi xong các task của version: đồng bộ `ads_config` local với bản đang chạy trên Firebase rồi báo gửi lại cho QC (nếu version có sửa), cập nhật tab Remote config của file checklist (chưa có file thì nhờ user gửi). Mục `## qc-docs` dưới |
 | `/mo-checklist update-catalog <file.xlsx>` | (bảo trì) đồng bộ catalog khi MO sửa sheet |
 | `/mo-checklist update` | kéo bản skill mới nhất từ repo chung + in CHANGELOG mới |
 
@@ -229,6 +230,50 @@ Dùng `catalog.py show <ID>` + section recipe, rồi giải thích bằng lời 
 - remote config nào điều khiển;
 - QC test thế nào;
 - app nào đang làm đúng (`sheet_status` trong catalog là snapshot từ sheet MO).
+
+## qc-docs — chuẩn bị tài liệu cho QC
+Gọi sau khi làm xong các task của 1 version: `/mo-checklist qc-docs`, có thể kèm version và file checklist
+(`/mo-checklist qc-docs v1.3.0 @"<checklist>.xlsx"`), hoặc nói "chuẩn bị tài liệu QC", "bàn giao QC", "gửi QC".
+Chạy trong repo app, trên nhánh của version. Không commit, không ghi Firebase.
+
+1. **Version và bản trước.**
+   - Version = nhánh hiện tại (vd `v1.3.0`).
+   - Bản trước = nhánh version liền trước; `ads_config_sync.py` tự dò và in ra.
+   - Nhánh tách từ bản cũ hơn, hoặc nhánh stacked chưa merge: hỏi user, rồi truyền `--base <ref>`.
+2. **ads_config** (chi tiết: `references/conventions.md` §8).
+   1. `python3 <skill>/scripts/ads_config_sync.py` cho biết version này có sửa `app/config/ads_config.json` không.
+      Không sửa thì ghi "không cần gửi lại ads_config" và sang bước 3.
+   2. Có sửa thì lấy bản đang chạy trên Firebase. Thứ tự ưu tiên:
+      - file user đưa: template tải từ Firebase console (Remote Config → ⋮ → Download current config file), hoặc giá
+        trị `ads_config` copy ra file (`--remote <file>`);
+      - không có thì đọc cache RC của **build debug đúng version này** trên máy (`--device [serial]`). Script báo khi
+        app trên máy khác version. Cache cũ thì hỏi user cài build mới, hoặc cho xoá data app trên máy test để fetch
+        lại.
+   3. Chạy gộp, chưa ghi, rồi đọc báo cáo.
+      - Mục 3 (xung đột) và mục 4 (cần xem): hỏi user từng mục.
+      - `ads_config` trên Firebase có condition (theo version, A/B): hỏi user lấy giá trị nào (`--condition`).
+   4. User chốt xong thì chạy lại với `--write` (thêm `--prefer theirs` nếu user chọn bản Firebase cho xung đột).
+      - Script giữ format file, chỉ viết lại phần đổi.
+      - Build debug 1 lần để chắc file hợp lệ, vì ads_config được mã hoá vào assets lúc build.
+   5. Báo user: "**Gửi lại `app/config/ads_config.json` cho QC** vì version này có sửa ads_config". Kèm:
+      - danh sách ngắn phần MO cần up (mục "Kết quả gộp khác remote");
+      - nguồn remote đã đọc: file hay máy, template version, giờ fetch.
+3. **Sheet Remote config** (chi tiết: `references/conventions.md` §7).
+   1. Tìm file checklist `.xlsx` của app:
+      - file user đính kèm trong lệnh hoặc trong hội thoại;
+      - không có thì xem `rc_sheets.<mã app>` trong `local.json` của skill (đường dẫn lần trước). Hỏi user dùng lại
+        hay có file mới, vì sheet online có thể đã đổi;
+      - vẫn không có thì **dừng phần này và nhờ user gửi file**. Mỗi dự án có 1 file riêng, không lấy file của app khác.
+      - Có file rồi thì ghi đường dẫn vào `local.json` → `rc_sheets` cho lần sau.
+   2. Lập danh sách thay đổi RC của version (bản trước → HEAD) theo §7. `rc_sheet.py dump` để xem các dòng đang có.
+   3. Viết plan JSON. Chạy `rc_sheet.py apply <file> <plan> --dry-run`, rồi `apply --label "RC vX"`.
+      - Script tự backup file, tô cam ô sửa, gạch phần bỏ, kiểm lại file sau khi ghi.
+      - In bảng thay đổi cho user xem.
+4. **Báo cáo:**
+   - `ads_config`: "không đổi, không cần gửi lại", hoặc "đã cập nhật theo Firebase (nguồn, template version) → gửi
+     lại cho QC", kèm phần MO cần up;
+   - sheet Remote config: file, số dòng thêm / ô sửa / key gạch, file backup;
+   - còn chờ user / MO chốt gì.
 
 ## update-catalog (người bảo trì)
 1. `python3 <skill>/scripts/sheet_diff.py "<file.xlsx>"` (cần `openpyxl`). Script so sheet "Checklist -

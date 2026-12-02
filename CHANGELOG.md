@@ -1,5 +1,44 @@
 # CHANGELOG — skill mo-checklist
 
+## 2.5.0 — 2026-12-02
+
+Thêm bước chuẩn bị tài liệu cho QC sau khi làm xong các task của 1 version.
+
+- **Lệnh `/mo-checklist qc-docs`**: có thể kèm version và file checklist, vd `/mo-checklist qc-docs v1.3.0
+  @"<checklist>.xlsx"`. Cũng nhận "chuẩn bị tài liệu QC", "bàn giao QC", "gửi QC". Gồm 2 phần:
+  - **ads_config:**
+    - version không sửa `app/config/ads_config.json` thì báo không cần gửi lại;
+    - có sửa thì gộp với bản đang chạy trên Firebase trước, rồi mới báo "gửi lại ads_config cho QC", kèm phần MO
+      cần up.
+  - **Sheet Remote config:**
+    - tìm file checklist `.xlsx` của app: file user đính kèm → đường dẫn lần trước trong `local.json` →
+      `rc_sheets` (hỏi dùng lại hay có file mới);
+    - không có thì nhờ user gửi, vì mỗi dự án 1 file riêng;
+    - có file thì ghi theo `conventions.md` §7.
+- **`scripts/ads_config_sync.py`** gộp 3 phía: bản version trước (tự dò), local, Firebase.
+  - Lấy bản Firebase từ file template tải ở console (có condition, `--condition`), từ file cache RC, hoặc đọc thẳng
+    cache RC của build debug trên máy (`--device`).
+  - Remote đổi mà version không đụng thì giữ theo remote. Báo xung đột, phần version bỏ mà remote còn, placement
+    remote bỏ mà code vẫn gọi, app trên máy khác version.
+  - Kiểm kết quả: placement trỏ nameSpace không có, ID test Google, 1 ID nhiều unit, placement code gọi mà thiếu.
+  - Ghi file giữ nguyên format: phần không đổi giữ từng ký tự (cả file canh dòng tay như A013), phần tử mới theo
+    kiểu dòng của phần tử cũ.
+  - Chạy thử trên A47 v1.0.6 (02/12): bắt được 3 nameSpace MO đổi `reloadWhenResume` trên Firebase mà file local
+    chưa có.
+- **`scripts/rc_sheet.py`** gói cách ghi tab Remote config mà A049 (18–19/11) và A050 (26/11) đã làm tay:
+  - `dump` in các dòng kèm cờ cam / gạch;
+  - `apply` ghi theo plan JSON (`append`, `text`, `runs`, `strike_row`, `new_row`): sửa thẳng XML, tô cam, tự
+    backup;
+  - đọc lại file sau khi ghi, không đạt thì không ghi;
+  - thử trên bản sao checklist A041, A049, A050; Quick Look mở được, đúng nền cam và chữ gạch.
+- `conventions.md`:
+  - §7: **phần bỏ thì gạch ngang chữ, không xoá** (user dặn 20/10 ở A045). Key bỏ thì gạch cả dòng, field JSON
+    bỏ chỉ gạch đoạn của nó sao cho JSON còn lại hợp lệ, version tách từ nhánh cũ thì gạch phần không có. Phần ghi
+    file chuyển sang `rc_sheet.py`.
+  - §8 mới: đồng bộ `ads_config` với Firebase. Cách lấy bản Firebase và giới hạn của từng cách, các mục phải hỏi
+    user, bài học A045 (đừng thêm lại placement chỉ vì Firebase còn khi RC chia theo version).
+- `ci_check.py` chạy thêm `scripts/test_*.py` (test logic gộp ads_config).
+
 ## 2.4.0 — 2026-11-19
 
 Thêm cách ghi RC của một version vào tab "Remote config" của file checklist PO (`references/conventions.md` §7; dòng mới

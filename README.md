@@ -123,6 +123,7 @@ Mở Claude Code trong repo app cần làm, rồi gõ lệnh.
 | `/mo-checklist P3563` (dán kèm nội dung ticket) | Làm theo ticket Product Hub |
 | `/mo-checklist audit` · `/mo-checklist audit noti` | App hiện tại có/thiếu mục nào (toàn bộ, hoặc 1 nhóm) |
 | `/mo-checklist explain MO-78` | Giải thích mục |
+| `/mo-checklist qc-docs` · `/mo-checklist qc-docs v1.3.0 @"<checklist>.xlsx"` | Làm xong các task của version thì chuẩn bị tài liệu cho QC: đồng bộ `ads_config` local với bản đang chạy trên Firebase, báo gửi lại cho QC nếu version có sửa; cập nhật tab Remote config của file checklist (chưa có file thì Claude nhờ bạn gửi) |
 | `/mo-checklist update` | Cập nhật skill |
 
 Danh sách đủ các mục + ID: [`CATALOG.md`](CATALOG.md).
@@ -150,7 +151,8 @@ Danh sách đủ các mục + ID: [`CATALOG.md`](CATALOG.md).
 - **Tên key RC / placement / event:** tên bạn đưa → tên app đang dùng → tên chuẩn của app ref (mặc định
   A013). Không đổi tên key đã phát hành.
 - Luật trong repo app (`CLAUDE.md`, `.claude/rules`) **ưu tiên hơn** skill.
-- Không commit, không push, không đổi Remote Config trên Firebase, không ghi vào sheet MO.
+- Không commit, không push, không đổi Remote Config trên Firebase, không ghi vào sheet MO. File checklist `.xlsx`
+  chỉ được ghi khi bạn gọi `qc-docs` hoặc nhờ cập nhật sheet Remote config; luôn có bản backup cạnh file.
 - Không làm các mục vi phạm chính sách Google Play, vd MO-87 "giả cảnh báo hệ thống".
 
 ---
@@ -199,7 +201,8 @@ mo-checklist/
 ├── CATALOG.md            # bảng tra 114 mục + key RC chuẩn (sinh tự động)
 ├── catalog.json          # dữ liệu gốc của các mục (spec, nghiệm thu, key RC, mẫu dò…)
 ├── apps.json             # mã app → tên thư mục repo + URL để clone
-├── local.json            # (tuỳ chọn, riêng từng máy, không commit) thư mục chứa các repo app
+├── local.json            # (tuỳ chọn, riêng từng máy, không commit) thư mục chứa các repo app,
+│                         # đường dẫn file checklist từng app (rc_sheets)
 ├── references/           # recipe theo nhóm: setup, splash, language, select, onboarding,
 │                         # notifications, reopen, inapp-ads, misc + conventions, stack-adapt,
 │                         # qc, open-questions
@@ -208,6 +211,9 @@ mo-checklist/
 │   ├── detect_stack.py   # nhận diện stack app, lệnh build, JDK gợi ý
 │   ├── audit.py          # dò mục MO đã có/thiếu, so app chuẩn với app ref
 │   ├── sheet_diff.py     # (bảo trì) so sheet MO mới với catalog
+│   ├── ads_config_sync.py # gộp ads_config local với bản đang chạy trên Firebase (qc-docs)
+│   ├── rc_sheet.py       # đọc / ghi tab Remote config của file checklist .xlsx (qc-docs)
+│   ├── test_*.py         # test của script, ci_check chạy
 │   ├── update.py         # cập nhật skill
 │   └── ci_check.py       # kiểm trước khi merge (chạy ở GitHub Actions)
 ├── .github/              # CI (workflows/check.yml), CODEOWNERS, mẫu PR

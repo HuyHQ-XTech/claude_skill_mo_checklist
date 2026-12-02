@@ -6,7 +6,7 @@
 
 Kiểm:
   1. catalog.py check: catalog hợp lệ, recipe có heading, regex hợp lệ, references/ không chứa code block.
-  2. CATALOG.md đã render lại (khớp catalog.json).
+  2. Test của script (scripts/test_*.py) chạy qua; CATALOG.md đã render lại (khớp catalog.json).
   3. Không commit file riêng máy (local.json) và không có ID quảng cáo thật (ca-app-pub-…, trừ ID test Google).
   4. Có thay đổi nội dung so với base → phải tăng "Phiên bản **x.y.z**" trong SKILL.md và CHANGELOG.md mở đầu
      bằng "## x.y.z". Riêng thay đổi chỉ ở README.md / CONTRIBUTING.md / .github/ thì không cần.
@@ -44,6 +44,11 @@ def main():
     print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr)
     if r.returncode != 0:
         errors.append("catalog.py check lỗi:\n" + "\n".join(l for l in r.stdout.splitlines() if l.startswith("ERROR")))
+
+    for t in sorted(f for f in os.listdir(os.path.join(ROOT, "scripts")) if f.startswith("test_") and f.endswith(".py")):
+        r = sh(sys.executable, f"scripts/{t}")
+        if r.returncode != 0:
+            errors.append(f"{t} lỗi:\n" + (r.stderr or r.stdout).strip()[-1500:])
 
     sh(sys.executable, "scripts/catalog.py", "render")
     if sh("git", "diff", "--quiet", "--", "CATALOG.md").returncode != 0:

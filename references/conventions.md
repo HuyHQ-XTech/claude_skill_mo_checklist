@@ -202,9 +202,10 @@ Dòng cho sheet MO: MO-95 | Noti lock screen | a036 v1.1.1 | Done | chờ QC
 
 ## 7. Ghi RC vào sheet "Remote config" của file checklist PO
 
-Dùng khi user nhờ "cập nhật RC của version vào sheet" (file `.xlsx` checklist PO của app, tab "Remote config", cột
-Key · Type · Default · Meaning · Version note). Sheet là của PO/MO: chỉ ghi khi user yêu cầu, sheet online (Lark, Google)
-thì hỏi trước khi ghi.
+Dùng khi user nhờ "cập nhật RC của version vào sheet", hoặc ở bước 3 của `/mo-checklist qc-docs`. File `.xlsx`
+checklist PO của app, tab "Remote config", cột Key · Type · Default · Meaning · Version note (có app ghi "Version").
+- Sheet là của PO/MO: chỉ ghi khi user yêu cầu. Sheet online (Lark, Google) thì hỏi trước khi ghi.
+- Mỗi dự án 1 file riêng. Chưa có file thì nhờ user gửi, đừng lấy file của app khác.
 
 **Lấy danh sách thay đổi của version:**
 - Base = nhánh version trước (nhánh stacked thì là nhánh cha chưa merge, vd `origin/v1.0.3`).
@@ -242,19 +243,41 @@ thì hỏi trước khi ghi.
 - **Vị trí:** key SDK để trên, key app để dưới. Dòng mới thêm vào cuối bảng, không chèn giữa (chèn phải đánh số lại cả
   phần dưới).
   - Key đổi default hoặc đổi nghĩa: sửa đúng ô trên dòng cũ, không thêm dòng.
-  - Key bị gỡ: hỏi user xoá dòng hay ghi "Gỡ ở vX" vào Version note.
+- **Phần bỏ thì gạch ngang chữ, không xoá** (user dặn 20/10/2026 ở A045, làm theo ở A050 26/11):
+  - Key không còn đọc: gạch Key / Type / Default / Meaning của dòng; Version note không gạch, ghi `Bỏ từ vX` (có key
+    thay thì `Bỏ từ vX, thay bằng splash_config.high_logic`).
+  - Field bỏ trong JSON: chỉ gạch đoạn của field đó trong ô Default và dòng tương ứng trong Meaning. Cắt đoạn gạch sao
+    cho bỏ nó đi thì JSON còn lại vẫn hợp lệ, để MO copy thẳng lên Firebase được.
+  - Version tách từ nhánh cũ hơn (không chứa commit của version liền trước; kiểm bằng
+    `git merge-base --is-ancestor`): key / field của version liền trước mà version này không có cũng gạch, Version note
+    ghi `vX: không có (tách từ vY)`.
 - **Đánh dấu:** dòng mới và ô đã sửa tô nền cam (`#F4B084`) để PO thấy phần thay đổi (user yêu cầu 18/11/2026).
 
-**Ghi file `.xlsx` an toàn:**
+**Ghi file `.xlsx`: dùng `scripts/rc_sheet.py`.** Script đã gói các luật bên dưới.
+- `rc_sheet.py dump <file>`: in các dòng (số dòng, key, cờ `cam` / `gạch` / `gạch 1 phần`). Thêm
+  `--key <k> --full` để xem đủ nội dung ô, đoạn gạch hiện dạng `~~…~~`.
+- `rc_sheet.py apply <file> <plan.json> --label "RC vX" [--dry-run]`. Plan là danh sách thao tác:
+  - `append` nối "; …" vào ô, giữ đoạn đang gạch;
+  - `text` / `runs` ghi lại ô; `runs` = các đoạn kèm cờ gạch;
+  - `strike_row` gạch cả dòng (trừ Version note);
+  - `new_row` thêm dòng cuối bảng.
+
+  Định dạng plan ghi ở đầu file script.
+- Script không ghi file nếu kiểm sau khi ghi không đạt. Lỗi thì sửa plan, đừng sửa tay XML. Chỉ sửa tay khi script
+  không làm được, và vẫn theo các luật dưới.
+
+Luật ghi file (script đã làm theo; cần biết khi sửa tay):
 - Sao lưu file gốc cạnh file (`<tên> (backup trước RC vX).xlsx`) trước khi ghi.
-- Không lưu lại file bằng openpyxl: nó làm mất ảnh, comment, threaded comment, metadata. Sửa thẳng XML của đúng
-  sheet trong zip:
-  - giá trị ghi dạng inline string;
-  - style nền cam = clone `xf` của ô dữ liệu kèm 1 `fill` mới trong `styles.xml`;
+- Không lưu lại file bằng openpyxl: nó làm mất ảnh, comment, threaded comment, metadata. Sửa thẳng XML của đúng sheet
+  trong zip:
+  - giá trị ghi dạng inline string; đoạn gạch là rich text run có `<strike/>`;
+  - style nền cam = clone `xf` của ô kèm 1 `fill` mới trong `styles.xml`; gạch cả ô = clone font kèm `<strike/>`;
   - các entry khác của zip giữ nguyên từng byte.
 - Tìm dòng bằng mọi thứ tự thuộc tính: thẻ `row` có thể mang `ht` / `customHeight` trước `r`. Tìm thiếu thì tạo dòng
-  trùng, Excel báo file lỗi (đã gặp 18/11 ở A049).
-- Dòng chỉ có vài ô (vd chỉ có cột E) thì chèn ô còn thiếu đúng thứ tự cột.
+  trùng, Excel báo file lỗi (đã gặp 18/11 ở A049). Thẻ `sheet` / `Relationship` có file viết dạng không tự đóng.
+- Font trong `styles.xml` có file viết `<name …></name>`: đổi sang `rFont` cho rich text thì đổi cả thẻ đóng.
+- Dòng chỉ có vài ô (vd chỉ có cột E) thì chèn ô còn thiếu đúng thứ tự cột. Bảng thường có sẵn nhiều dòng trống đã
+  định dạng: dòng mới là dòng ngay sau dòng có dữ liệu cuối cùng.
 - Ô có hyperlink tự sinh (Lark / Excel tự nhận package `com.xxx` hay URL ví dụ thành link): khi viết lại mà bỏ chữ đó
   thì xoá thẻ `hyperlink` của ô, không thì ô mới vẫn bấm ra link cũ.
 - User nhờ rút gọn cả dòng cũ thì áp đúng luật cột như trên: chuyển mã ticket, nguồn sheet sang Version note; ghi chú
@@ -262,5 +285,61 @@ thì hỏi trước khi ghi.
 - Đọc lại sau khi ghi:
   - chỉ entry định sửa thay đổi;
   - không có dòng trùng hay sai thứ tự;
-  - giá trị và màu đúng;
+  - giá trị, màu, đoạn gạch đúng;
   - hyperlink cũ còn nguyên.
+
+## 8. Đồng bộ `ads_config` với Firebase trước khi gửi QC
+
+Dùng ở bước 2 của `/mo-checklist qc-docs`, hoặc khi user nhờ "merge / check ads_config với Firebase".
+
+**Vì sao.** RC `ads_config` trên Firebase thay nguyên file. QC / MO up file local lên thì mọi thứ MO đã sửa trên
+Firebase mà file local chưa có sẽ bị đè: ID unit, `reloadWhenResume`, `isEnable`, nameSpace MO thêm… Ví dụ A47 v1.0.6
+(02/12/2026): trên Firebase, MO đổi `reloadWhenResume` của 3 nameSpace sang `true`, file local vẫn để `false`.
+
+**Gộp 3 phía** (`scripts/ads_config_sync.py`):
+- **bản trước** = file ở nhánh version liền trước;
+- **local** = file hiện tại, kể cả chưa commit = phần version này sửa;
+- **remote** = bản đang chạy trên Firebase.
+
+Kết quả = remote + phần version này sửa:
+- remote đổi mà version này không đụng: giữ theo remote;
+- version này đổi mà remote không đụng: lấy của version này;
+- cả hai sửa cùng 1 chỗ khác nhau: xung đột, hỏi user.
+
+Phần tử của list khớp nhau theo tên:
+- nameSpace theo `nameSpace`, placement theo `placement`, unit theo `name`, theme / navigationFlow theo `key`;
+- thứ tự unit trong waterfall là thứ tự ưu tiên: lấy theo bên đã đổi thứ tự; unit thêm cuối vẫn ở cuối.
+
+**Lấy bản Firebase.**
+- **Tốt nhất là template tải từ Firebase console:** Remote Config → ⋮ → Download current config file. File có đủ giá
+  trị mặc định và mọi condition. Script in tên + biểu thức của các condition của `ads_config`.
+  - Firebase chia `ads_config` theo version (hay gặp: condition theo `app.version`) thì hỏi user version này dùng giá
+    trị nào, rồi truyền `--condition`.
+- **Không có file thì đọc cache RC trên máy** (`--device`): file `files/frc_*_firebase_activate.json`, đọc qua `run-as`
+  nên cần build debug. Các giới hạn:
+  - máy chỉ thấy nhánh condition khớp với nó và 1 nhánh A/B;
+  - app trên máy phải đúng version đang chuẩn bị (script báo khi lệch), vì condition theo version;
+  - cache chỉ mới bằng lần fetch gần nhất (SDK fetch tối thiểu cách nhau `minimumFetchIntervalRc`, mặc định 3600 s).
+    Muốn bản mới nhất: `pm clear` rồi mở app qua splash. Lệnh này xoá data app trên máy test, nên hỏi user trước.
+- Báo user nguồn đã đọc (file hay máy, template version, giờ fetch).
+
+**Các mục script bắt hỏi** (mã thoát 2):
+- **Version này bỏ nameSpace / placement mà Firebase vẫn còn.** Firebase chia `ads_config` theo version thì bản cũ
+  có giá trị riêng, bỏ được. Bản cũ đọc chung giá trị này thì phải giữ, không thì bản cũ mất ad.
+  - Đừng tự thêm lại chỉ vì remote còn (A045 21/10/2026: thêm lại `reward_enhancer_high`, user bắt gỡ, vì 1.0.8 có
+    condition RC riêng).
+- **Firebase đã bỏ placement mà code vẫn gọi:** vị trí đó đang tắt im lặng ngoài thực tế.
+- Kiểm thêm trên kết quả gộp: placement trỏ tới nameSpace không có; nameSpace bật mà không có unit; ID test Google ở
+  nameSpace đang bật; 1 ID cho nhiều unit; placement code gọi (`AdGroupUnit.of("…")`) mà kết quả không có.
+
+**Ghi file.**
+- `--write` ghi vào `app/config/ads_config.json`:
+  - phần không đổi giữ nguyên từng ký tự, kể cả file canh dòng tay như A013;
+  - phần tử mới viết cùng kiểu dòng với phần tử cũ;
+  - không dựng được đúng thì không ghi (cần `--allow-reformat` mới đổi format cả file).
+- `--out <file>`: ghi ra chỗ khác, không đụng repo.
+- Sau khi ghi:
+  - build debug 1 lần;
+  - không commit;
+  - báo "gửi lại `app/config/ads_config.json` cho QC", kèm phần MO cần up (mục "Kết quả gộp khác remote").
+- Liên quan Q1 (`open-questions.md`): khi release, file local phải bằng bản đang chạy trên Firebase.
