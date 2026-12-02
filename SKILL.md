@@ -1,11 +1,11 @@
 ---
 name: mo-checklist
-description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app Android xTech theo MỘT cách chuẩn chung (ref mặc định A013 + SDK xtechads). Dùng khi user gõ /mo-checklist, nhắc "MO checklist", "MO tactic/tatic", "làm MO", "check MO", "MO request", gọi mục bằng ID kiểu "MO-82", "MO checklist 82", "checklist MO 88 + 90", hoặc nêu tên một tactic MO như noti lock screen, pinned/kill-app/daily/win-back/shortcut noti, uninstall shortcut, widget, open with, splash ads, language/language alt, select alt, onboard native full, toast sau click ads, inter khi back/vuốt, preload inter theo interval, loading trước inter/ads, rating, gộp RC / gộp key Remote Config vào JSON theo màn. Hỗ trợ làm 1 mục lẻ trong app đã có MO cũ, chuẩn bị tài liệu cho QC sau khi xong task của version (/mo-checklist qc-docs: đồng bộ ads_config local với bản đang chạy trên Firebase rồi báo gửi lại cho QC, cập nhật tab Remote config của file checklist .xlsx), audit app còn thiếu mục nào, giải thích mục cho PO/QC, cập nhật catalog khi MO thêm mục, và tự cập nhật bản skill mới (/mo-checklist update). KHÔNG dùng để tạo app mới (init-base-project), chỉ sửa ads_config/placement (skill ads), hay xử lý bug ticket chung (product-hub).
+description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app Android xTech theo MỘT cách chuẩn chung (ref mặc định A013 + SDK xtechads). Dùng khi user gõ /mo-checklist, nhắc "MO checklist", "MO tactic/tatic", "làm MO", "check MO", "MO request", gọi mục bằng ID kiểu "MO-82", "MO checklist 82", "checklist MO 88 + 90", hoặc nêu tên một tactic MO như noti lock screen, pinned/kill-app/daily/win-back/shortcut noti, uninstall shortcut, widget, open with, splash ads, language/language alt, select alt, onboard native full, toast sau click ads, inter khi back/vuốt, preload inter theo interval, loading trước inter/ads, rating, gộp RC / gộp key Remote Config vào JSON theo màn. Hỗ trợ làm 1 mục lẻ trong app đã có MO cũ, chuẩn bị tài liệu cho QC sau khi xong task của version (/mo-checklist qc-docs: đồng bộ ads_config local với bản đang chạy trên Firebase rồi báo gửi lại cho QC, cập nhật tab Remote config của file checklist .xlsx), review version hiện tại (/mo-checklist review, "hãy review version hiện tại đi": self-review của Review Kit với base = nhánh version trước, kèm soát phần MO), audit app còn thiếu mục nào, giải thích mục cho PO/QC, cập nhật catalog khi MO thêm mục, và tự cập nhật bản skill mới (/mo-checklist update). KHÔNG dùng để tạo app mới (init-base-project), chỉ sửa ads_config/placement (skill ads), hay xử lý bug ticket chung (product-hub).
 ---
 
 # mo-checklist — làm MO checklist đồng bộ cho các app Android xTech
 
-Phiên bản **2.5.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
+Phiên bản **2.6.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
 kéo bản mới (xem `README.md`).
 
 Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket lại "Ref" một app khác. Skill này là
@@ -51,6 +51,7 @@ bản hiện tại trên máy**. Lý do: A013 còn cập nhật liên tục, cod
 | `/mo-checklist gộp RC` | apply `EXT-RC-GROUP`: hỏi cách đặt tên field (giống key RC cũ / tên mới rút gọn), gộp, in RC đã chỉnh |
 | `/mo-checklist cập nhật RC v1.0.4 vào sheet` (kèm file `.xlsx` checklist PO) | ghi key RC mới / đổi của version vào tab "Remote config": Meaning ngắn dạng liệt kê, ghi chú version chỉ ở cột Version note; cách làm ở `references/conventions.md` §7 |
 | `/mo-checklist qc-docs` · `/mo-checklist qc-docs v1.3.0 @"<checklist>.xlsx"` · "chuẩn bị tài liệu QC" | **qc-docs**: sau khi xong các task của version: đồng bộ `ads_config` local với bản đang chạy trên Firebase rồi báo gửi lại cho QC (nếu version có sửa), cập nhật tab Remote config của file checklist (chưa có file thì nhờ user gửi). Mục `## qc-docs` dưới |
+| `/mo-checklist review` · "hãy review version hiện tại đi" · "review version này" | **review**: self-review code của version (chuẩn Review Kit của lead) với base = nhánh version trước, kèm soát phần MO (ads_config, key RC, mục MO đã làm). Mục `## review` dưới |
 | `/mo-checklist update-catalog <file.xlsx>` | (bảo trì) đồng bộ catalog khi MO sửa sheet |
 | `/mo-checklist update` | kéo bản skill mới nhất từ repo chung + in CHANGELOG mới |
 
@@ -273,7 +274,59 @@ Chạy trong repo app, trên nhánh của version. Không commit, không ghi Fir
    - `ads_config`: "không đổi, không cần gửi lại", hoặc "đã cập nhật theo Firebase (nguồn, template version) → gửi
      lại cho QC", kèm phần MO cần up;
    - sheet Remote config: file, số dòng thêm / ô sửa / key gạch, file backup;
-   - còn chờ user / MO chốt gì.
+   - còn chờ user / MO chốt gì;
+   - **dòng gợi ý cuối báo cáo:** "Tự review code của version trước khi tạo PR / đưa lead: `/mo-checklist review`"
+     (mục `## review`; máy đã cài Review Kit thì `/self-review base <bản trước>` cũng được). Chỉ gợi ý, không tự chạy.
+
+## review — review version hiện tại
+Gọi: `/mo-checklist review`, hoặc "hãy review version hiện tại đi", "review version này". Có thể kèm mô tả task / P####
+và điều đã chốt không cần báo. Chạy trong repo app, trên nhánh của version.
+
+Phần review code theo **Review Kit** của lead Android (JK): skill `self-review`, agent review theo app, bộ nhớ review
+`conventions.md` / `clean-lessons.md`, 23 quy tắc crash / ANR. **Skill không chép nội dung kit.** Kit do lead phát hành
+và cập nhật, chép vào đây sẽ lỗi thời. Lúc chạy luôn đọc bản kit đang có trên máy.
+
+1. **Version, bản trước, phạm vi:** `python3 <skill>/scripts/version_base.py`.
+   - In nhánh, bản trước (nhánh version liền trước), bản trước đã merge vào nhánh mặc định chưa (chưa = nhánh stacked:
+     chỉ review phần mới), số commit / file, số file chưa commit, trạng thái Review Kit, file agent của app.
+   - Bản trước không chắc (nhánh tách từ bản cũ hơn, không có số version): hỏi user.
+2. **Review code (chuẩn Review Kit).** Cách chạy theo trạng thái kit:
+   - **Đã cài** (có skill `self-review`): gọi skill `self-review` với `base <bản trước>`, kèm mô tả task user đưa. Kit lo
+     phần còn lại và ghi báo cáo `<repo>/.claude/work/self-review-<branch>.md`.
+   - **Chưa cài nhưng có thư mục kit** (`review_kit`): chạy đúng quy trình `<kit>/claude/skills/self-review/SKILL.md`,
+     đọc thẳng từ thư mục kit.
+     - Đường dẫn máy lead trong file kit: đổi `/Users/jk/Documents/android/.claude/skills/<x>` →
+       `<kit>/claude/skills/<x>`, `/Users/jk/Documents/android/<repo>` → `<thư mục chứa các repo app>/<repo>`,
+       `/Users/jk/` → home máy này. "CLAUDE.md pool" → `<kit>/rules/POOL-CLAUDE.md`.
+     - Agent chưa cài thành subagent: spawn agent `general-purpose`. Prompt = nội dung file agent của app (`app_agent`;
+       app chưa có agent riêng thì `review-demo.md`, đổi tên app / package / thư mục) đã đổi đường dẫn + phần prompt
+       self-review mục 2. Agent `review-clean` làm tương tự với `<kit>/claude/agents/review-clean.md`. Các agent chạy song
+       song.
+     - Ghi đường dẫn kit vào `local.json` → `review_kit` cho lần sau. Gợi ý user cài kit (`./install.sh <thư mục chứa
+       các repo app>`); không tự chạy `install.sh`, vì nó ghi vào thư mục chung và `~/.claude`.
+   - **Không có kit:** hỏi user đường dẫn kit (zip của lead). User muốn review ngay mà không có kit thì dùng `/code-review`
+     có sẵn, và ghi rõ trong báo cáo là không theo chuẩn của lead.
+   - Luật của kit giữ nguyên:
+     - chỉ đọc; tự đọc lại code để kiểm mọi finding CRASH / MAJOR;
+     - bỏ các pattern team cố ý làm (`conventions.md`);
+     - không post GitHub; không sửa code trừ khi user bảo;
+     - không ghi vào bộ nhớ chung của lead (bài học mới để ở mục "Đề xuất bổ sung bộ nhớ review").
+3. **Soát phần MO** (phần kit không soát; chỉ khi version có đụng):
+   - `ads_config`: `python3 <skill>/scripts/ads_config_sync.py` (không cần remote).
+     - In phần version sửa và kiểm file local: placement trỏ tới nameSpace không có, ID test Google, 1 ID cho nhiều unit,
+       placement code gọi mà file không có.
+     - Version có sửa mà chưa chạy `qc-docs` thì nhắc phải đồng bộ với Firebase trước khi gửi QC.
+   - Key RC: diff `SharedPrefs` / các nhóm `RcGroup` từ bản trước tới HEAD.
+     - Key đã phát hành mà đổi kiểu hoặc đơn vị (luật cứng 2) → MAJOR.
+     - Key mới: tên theo `conventions.md` §1 và alias trong catalog; default khớp ticket / spec.
+     - Key mới hoặc đổi mà sheet Remote config chưa có thì nhắc `qc-docs`.
+   - Mục MO version có làm (theo commit, ticket, hoặc file chuẩn của mục): đối chiếu nghiệm thu bằng
+     `catalog.py show <ID>` + `audit.py --item <ID>`. Thiếu dòng nghiệm thu nào thì báo, không tự sửa.
+4. **Báo cáo:**
+   - kết quả review code theo format của kit: verdict → `[CRASH/ANR] [MAJOR] [MINOR] [NIT]`, mỗi mục
+     `file:dòng — kịch bản — cách sửa`; kèm đường dẫn file báo cáo;
+   - mục "MO": `ads_config`, key RC, các mục MO;
+   - gợi ý bước tiếp: còn CRASH / MAJOR thì sửa rồi review lại; sạch thì `/mo-checklist qc-docs` nếu chưa chạy.
 
 ## update-catalog (người bảo trì)
 1. `python3 <skill>/scripts/sheet_diff.py "<file.xlsx>"` (cần `openpyxl`). Script so sheet "Checklist -

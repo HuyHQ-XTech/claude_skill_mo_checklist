@@ -29,6 +29,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from version_base import pick_base as _pick_base  # noqa: E402
+
 MISSING = object()
 ID_FIELDS = ("nameSpace", "placement", "key", "name", "id")
 TEST_ID_PREFIX = "ca-app-pub-3940256099942544"
@@ -206,32 +209,11 @@ class Merger:
 
 # ---------- đọc các phía ----------
 
-def version_tuple(s):
-    return tuple(int(x) for x in s.split("."))
-
-
 def pick_base(repo):
-    branch = (git(repo, "branch", "--show-current") or "").strip()
-    m = re.search(r"(\d+(?:\.\d+)+)", branch)
-    refs = (git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes") or "").split()
-    if m:
-        cur = version_tuple(m.group(1))
-        cands = {}
-        for r in refs:
-            mm = re.fullmatch(r"(?:origin/)?(?:release/)?v?(\d+(?:\.\d+)+)", r)
-            if mm and version_tuple(mm.group(1)) < cur:
-                v = version_tuple(mm.group(1))
-                if v not in cands or r.startswith("origin/"):
-                    cands[v] = r
-        if cands:
-            v = max(cands)
-            return cands[v], f"nhánh version liền trước {'.'.join(map(str, v))} (nhánh hiện tại {branch})"
-    for d in ("origin/main", "origin/master", "main", "master"):
-        if d in refs:
-            mb = (git(repo, "merge-base", "HEAD", d) or "").strip()
-            if mb:
-                return mb[:10], f"merge-base với {d} (nhánh hiện tại '{branch}' không có số version)"
-    die("không tự dò được bản trước: chạy lại với --base <ref>")
+    ref, how = _pick_base(repo)
+    if not ref:
+        die(how + " (chạy lại với --base <ref>)")
+    return ref, how
 
 
 def detect_indent(text):
@@ -513,10 +495,12 @@ def validate(cfg, used):
                 ids.setdefault(uid, set()).add(u.get("name"))
     for uid, names in ids.items():
         if len(names) > 1:
-            warns.append(f"1 ID dùng cho nhiều unit khác tên: {', '.join(sorted(map(str, names)))} ({uid})")
+            warns.append(f"1 ID dùng cho nhiều unit khác tên: {', '.join(sorted(map(str, names)))} ({uid}) → cố ý dùng chung "
+                         f"hay chép nhầm ID?")
     for name, f in sorted(used.items()):
         if name not in pl:
-            warns.append(f"code gọi placement {name} ({f}) nhưng ads_config sau gộp không có → vị trí đó tắt im lặng")
+            warns.append(f"code gọi placement {name} ({f}) nhưng ads_config không có → nếu code còn dùng thật thì vị trí đó "
+                         f"tắt im lặng")
     return warns
 
 
@@ -639,6 +623,10 @@ def main():
     for p, k, x, y in local_changes[:60]:
         print(f"   - {p}: {k}" + ("" if k in ("thêm", "bỏ") else f" {short(x, 60)} → {short(y, 60)}"))
     if remote is None:
+        warns = validate(ours, code_placements(repo))
+        print(f"\nKiểm file local ({len(warns)}):")
+        for w in warns:
+            print(f"   - {w}")
         print("\n(chưa có remote: thêm --device hoặc --remote <file> để gộp với bản trên Firebase)")
         sys.exit(exit_code)
 

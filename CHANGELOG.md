@@ -1,5 +1,27 @@
 # CHANGELOG — skill mo-checklist
 
+## 2.6.0 — 2026-12-02
+
+Thêm review version hiện tại, theo chuẩn Review Kit của lead Android.
+
+- **Lệnh `/mo-checklist review`**: cũng nhận "hãy review version hiện tại đi", "review version này".
+  - Xác định version, bản trước (nhánh version liền trước; nhánh stacked thì chỉ review phần mới) và phạm vi.
+  - Review code theo Review Kit:
+    - đã cài kit thì gọi `/self-review base <bản trước>`;
+    - chưa cài mà có thư mục kit thì chạy đúng quy trình self-review đọc thẳng từ thư mục kit, đổi đường dẫn máy lead,
+      agent review của app nạp từ file trong kit;
+    - không có kit thì hỏi đường dẫn.
+  - Skill **không chép nội dung kit**: kit do lead phát hành và cập nhật, chép vào sẽ lỗi thời; repo skill dùng chung.
+  - Soát thêm phần MO mà kit không soát:
+    - `ads_config`: phần version sửa, kiểm file local, nhắc `qc-docs` nếu chưa đồng bộ Firebase;
+    - key RC: key đã phát hành đổi kiểu, tên key mới, sheet chưa có;
+    - mục MO version có làm: đối chiếu nghiệm thu.
+- **`scripts/version_base.py`**: version, bản trước, phạm vi, trạng thái Review Kit (đã cài / thư mục kit / không có),
+  file agent review của app. `ads_config_sync.py` dùng chung hàm dò bản trước.
+- `ads_config_sync.py`: không có remote vẫn kiểm file local (placement trỏ nameSpace không có, ID test, 1 ID nhiều unit,
+  placement code gọi mà thiếu).
+- `qc-docs`: dòng gợi ý cuối báo cáo trỏ tới `/mo-checklist review`.
+
 ## 2.5.0 — 2026-12-02
 
 Thêm bước chuẩn bị tài liệu cho QC sau khi làm xong các task của 1 version.
