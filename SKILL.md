@@ -5,7 +5,7 @@ description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app A
 
 # mo-checklist — làm MO checklist đồng bộ cho các app Android xTech
 
-Phiên bản **2.6.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
+Phiên bản **2.7.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
 kéo bản mới (xem `README.md`).
 
 Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket lại "Ref" một app khác. Skill này là
@@ -19,7 +19,7 @@ Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket 
 | `references/stack-adapt.md` | Áp recipe cho app không dùng SDK, XML/Fragment, Hilt, multi-module. |
 | `references/qc.md` | Thao tác QC dùng chung (đổi RC, đổi giờ, dark mode, adb). |
 | `references/open-questions.md` | Câu hỏi MO/PO chưa chốt (Q1–Q55) và **mặc định skill dùng trong lúc chờ**. |
-| `scripts/` | `catalog.py` (tìm/hiển thị mục), `detect_stack.py` (stack app, JDK gợi ý, lệnh verify), `audit.py` (dò mục đã có/thiếu, so 2 app), `sheet_diff.py` (đồng bộ khi MO sửa sheet), `ads_config_sync.py` (gộp ads_config local với bản Firebase), `rc_sheet.py` (đọc/ghi tab Remote config của file checklist). |
+| `scripts/` | `catalog.py` (tìm/hiển thị mục), `detect_stack.py` (stack app, JDK gợi ý, lệnh verify), `audit.py` (dò mục đã có/thiếu, so 2 app), `sheet_diff.py` (đồng bộ khi MO sửa sheet), `qc_checks.py` (checklist trước khi gửi QC: URL upload của workflow CI), `ads_config_sync.py` (gộp ads_config local với bản Firebase), `rc_sheet.py` (đọc/ghi tab Remote config của file checklist). |
 | `apps.json` | Mã app → tên thư mục + `remote` để clone. Thư mục chứa các repo: env `MO_APPS_ROOT` → `local.json` (`{"root": "…"}`, riêng từng máy, không commit) → thư mục cha của repo đang mở. |
 | `assets/` | Ảnh minh hoạ trích từ sheet (`refs/MO-<dòng>-n.jpg`), copy noti theo app (`noti-content.md`). |
 
@@ -237,6 +237,17 @@ Gọi sau khi làm xong các task của 1 version: `/mo-checklist qc-docs`, có 
 (`/mo-checklist qc-docs v1.3.0 @"<checklist>.xlsx"`), hoặc nói "chuẩn bị tài liệu QC", "bàn giao QC", "gửi QC".
 Chạy trong repo app, trên nhánh của version. Không commit, không ghi Firebase.
 
+0. **Checklist trước khi gửi QC:** `python3 <skill>/scripts/qc_checks.py`.
+   - Workflow CI (`.github/workflows`) upload build lên địa chỉ máy local (`POST "http://127.0.0.1:8092…`): runner của
+     GitHub Actions không có server này, nên bước upload lỗi và QC không có link tải. Sửa bằng `--fix`, đổi thành
+     `POST "https://share.allconverters.org…` (user chốt 02/12/2026; A013 đã dùng).
+     - Mẫu commit: A047 `e95c497`, message `<version> ci: upload builds to share.allconverters.org instead of localhost`.
+       Commit này sửa đúng dòng đó ở mọi workflow, kể cả `build-aab-old.yml`.
+     - Chỉ commit khi user bảo. Chỉ đưa file workflow vào commit (`git commit -- .github/workflows`), không kéo theo
+       thay đổi khác đang stage. Push để CI build lại.
+     - Nhánh đang có commit chưa push của người khác (`git log @{u}..HEAD`): hỏi user trước khi push, vì push sẽ đẩy
+       luôn commit đó.
+   - Room trong URL upload khác room trong URL tải, hoặc khác mã app (workflow chép từ app khác): báo user, không tự sửa.
 1. **Version và bản trước.**
    - Version = nhánh hiện tại (vd `v1.3.0`).
    - Bản trước = nhánh version liền trước; `ads_config_sync.py` tự dò và in ra.
@@ -271,6 +282,7 @@ Chạy trong repo app, trên nhánh của version. Không commit, không ghi Fir
       - Script tự backup file, tô cam ô sửa, gạch phần bỏ, kiểm lại file sau khi ghi.
       - In bảng thay đổi cho user xem.
 4. **Báo cáo:**
+   - workflow CI: đạt, hoặc đã sửa URL upload (file nào; cần commit + push), hoặc lỗi room cần user xem;
    - `ads_config`: "không đổi, không cần gửi lại", hoặc "đã cập nhật theo Firebase (nguồn, template version) → gửi
      lại cho QC", kèm phần MO cần up;
    - sheet Remote config: file, số dòng thêm / ô sửa / key gạch, file backup;
@@ -312,6 +324,7 @@ và cập nhật, chép vào đây sẽ lỗi thời. Lúc chạy luôn đọc b
      - không post GitHub; không sửa code trừ khi user bảo;
      - không ghi vào bộ nhớ chung của lead (bài học mới để ở mục "Đề xuất bổ sung bộ nhớ review").
 3. **Soát phần MO** (phần kit không soát; chỉ khi version có đụng):
+   - Workflow CI: `qc_checks.py` (chỉ báo, không `--fix` khi review).
    - `ads_config`: `python3 <skill>/scripts/ads_config_sync.py` (không cần remote).
      - In phần version sửa và kiểm file local: placement trỏ tới nameSpace không có, ID test Google, 1 ID cho nhiều unit,
        placement code gọi mà file không có.

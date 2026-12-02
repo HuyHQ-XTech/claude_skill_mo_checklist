@@ -1,5 +1,16 @@
 # CHANGELOG — skill mo-checklist
 
+## 2.7.0 — 2026-12-02
+
+- `qc-docs` thêm **bước 0: checklist trước khi gửi QC** (`scripts/qc_checks.py`):
+  - **URL upload của workflow CI.** Workflow upload build bằng `POST "http://127.0.0.1:8092…` thì CI lỗi, vì runner
+    GitHub Actions không có server đó. `--fix` đổi thành `POST "https://share.allconverters.org…` (user chốt 02/12/2026;
+    A013 đã dùng). Mẫu commit: A047 `e95c497` (`<version> ci: upload builds to share.allconverters.org instead of
+    localhost`), chỉ commit file workflow. 02/12 đã sửa tay 37 file ở 11 repo.
+  - **Room khớp app.** Room trong URL upload phải khớp room trong URL tải và khớp mã app. Chạy thử bắt được a034
+    `build-aab-old.yml` upload vào room `a036`.
+- `review`: soát thêm workflow CI (chỉ báo, không sửa).
+
 ## 2.6.0 — 2026-12-02
 
 Thêm review version hiện tại, theo chuẩn Review Kit của lead Android.

@@ -123,7 +123,7 @@ Mở Claude Code trong repo app cần làm, rồi gõ lệnh.
 | `/mo-checklist P3563` (dán kèm nội dung ticket) | Làm theo ticket Product Hub |
 | `/mo-checklist audit` · `/mo-checklist audit noti` | App hiện tại có/thiếu mục nào (toàn bộ, hoặc 1 nhóm) |
 | `/mo-checklist explain MO-78` | Giải thích mục |
-| `/mo-checklist qc-docs` · `/mo-checklist qc-docs v1.3.0 @"<checklist>.xlsx"` | Làm xong các task của version thì chuẩn bị tài liệu cho QC: đồng bộ `ads_config` local với bản đang chạy trên Firebase, báo gửi lại cho QC nếu version có sửa; cập nhật tab Remote config của file checklist (chưa có file thì Claude nhờ bạn gửi). Cuối báo cáo gợi ý `/mo-checklist review` |
+| `/mo-checklist qc-docs` · `/mo-checklist qc-docs v1.3.0 @"<checklist>.xlsx"` | Làm xong các task của version thì chuẩn bị tài liệu cho QC: kiểm workflow CI (URL upload build không trỏ về máy local); đồng bộ `ads_config` local với bản đang chạy trên Firebase, báo gửi lại cho QC nếu version có sửa; cập nhật tab Remote config của file checklist (chưa có file thì Claude nhờ bạn gửi). Cuối báo cáo gợi ý `/mo-checklist review` |
 | `/mo-checklist review` · "hãy review version hiện tại đi" | Review code của version theo chuẩn Review Kit của lead (self-review, base = nhánh version trước; máy chưa cài kit thì chạy thẳng từ thư mục kit), kèm soát phần MO: `ads_config`, key RC, mục MO version có làm |
 | `/mo-checklist update` | Cập nhật skill |
 
@@ -215,6 +215,7 @@ mo-checklist/
 │   ├── ads_config_sync.py # gộp ads_config local với bản đang chạy trên Firebase (qc-docs)
 │   ├── rc_sheet.py       # đọc / ghi tab Remote config của file checklist .xlsx (qc-docs)
 │   ├── version_base.py   # version, nhánh version trước, phạm vi, trạng thái Review Kit (qc-docs, review)
+│   ├── qc_checks.py      # checklist trước khi gửi QC: URL upload của workflow CI, room khớp app
 │   ├── test_*.py         # test của script, ci_check chạy
 │   ├── update.py         # cập nhật skill
 │   └── ci_check.py       # kiểm trước khi merge (chạy ở GitHub Actions)
