@@ -5,7 +5,7 @@ description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app A
 
 # mo-checklist — làm MO checklist đồng bộ cho các app Android xTech
 
-Phiên bản **2.7.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
+Phiên bản **2.8.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
 kéo bản mới (xem `README.md`).
 
 Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket lại "Ref" một app khác. Skill này là
@@ -278,8 +278,12 @@ Chạy trong repo app, trên nhánh của version. Không commit, không ghi Fir
       - vẫn không có thì **dừng phần này và nhờ user gửi file**. Mỗi dự án có 1 file riêng, không lấy file của app khác.
       - Có file rồi thì ghi đường dẫn vào `local.json` → `rc_sheets` cho lần sau.
    2. Lập danh sách thay đổi RC của version (bản trước → HEAD) theo §7. `rc_sheet.py dump` để xem các dòng đang có.
+      Dump có ô `nền cần bỏ` (nền cam của bản skill cũ, hoặc nền trùng màu chữ của file xuất, mở Excel / WPS thấy đen)
+      thì chạy `rc_sheet.py plain <file> --label "bỏ nền"` trước.
    3. Viết plan JSON. Chạy `rc_sheet.py apply <file> <plan> --dry-run`, rồi `apply --label "RC vX"`.
-      - Script tự backup file, tô cam ô sửa, gạch phần bỏ, kiểm lại file sau khi ghi.
+      - Script tự backup file. Ô ghi dùng style hiện có của sheet (font, căn lề, nền thật), **không tô màu đánh dấu**,
+        để copy lên file thật không phải chỉnh style (user chốt 02/12/2026). Phần bỏ thì gạch. Kiểm lại file sau khi
+        ghi.
       - In bảng thay đổi cho user xem.
 4. **Báo cáo:**
    - workflow CI: đạt, hoặc đã sửa URL upload (file nào; cần commit + push), hoặc lỗi room cần user xem;

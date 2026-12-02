@@ -2,11 +2,13 @@
 """Đọc / ghi tab "Remote config" trong file .xlsx checklist PO mà không làm hỏng file (luật ở conventions.md §7).
 
 Ghi thẳng XML của đúng sheet trong zip (không lưu bằng openpyxl, vì openpyxl làm mất ảnh, comment, metadata):
-giá trị dạng inline string, ô sửa tô nền cam, phần bỏ thì gạch ngang chữ (không xoá), các entry khác giữ nguyên byte.
+giá trị dạng inline string; ô ghi dùng style hiện có của sheet (font, cỡ chữ, căn lề, nền thật), không tô màu đánh
+dấu, để copy lên file thật không phải chỉnh style; phần bỏ thì gạch ngang chữ (không xoá); entry khác giữ nguyên byte.
 
   rc_sheet.py dump  <file.xlsx>                          # in các dòng: số dòng, Key, Type, Default, Meaning, Version note
   rc_sheet.py dump  <file.xlsx> --key ads_config --full  # in đủ nội dung ô của vài key
   rc_sheet.py apply <file.xlsx> <plan.json> --label "RC v1.3.0" [--dry-run]
+  rc_sheet.py plain <file.xlsx> --label "bỏ nền"         # bỏ nền cam cũ + nền trùng màu chữ (đen) của file xuất
 
 plan.json (cột ghi bằng chữ cái hoặc tên header; dòng chỉ bằng "cell" hoặc "key"):
   {"edits": [
@@ -15,12 +17,13 @@ plan.json (cột ghi bằng chữ cái hoặc tên header; dòng chỉ bằng "c
     {"cell": "C23", "runs": [["{\\n  \\"a\\": 1", false], [",\\n  \\"old\\": 2", true], ["\\n}", false]]},
     {"key": "old_key", "strike_row": true},
     {"new_row": {"Key": "new_key", "Type": "Boolean", "Default": "true", "Meaning": "...", "Version note": "Từ v1.3.0 (P1)"}}
-  ], "highlight": true}
+  ]}
   - append: nối "; <chữ>" vào nội dung cũ (giữ các đoạn đang gạch).
   - text / runs: thay nội dung ô; runs = [[chữ, gạch?], ...]. Ô có hyperlink tự sinh thì bỏ hyperlink.
   - strike_row: gạch Key/Type/Default/Meaning của dòng (không gạch Version note).
-  - new_row: thêm dòng ở cuối bảng, style chép từ dòng dữ liệu cuối.
-  - Ô sửa nào cũng tô nền cam #F4B084 (trừ khi "highlight": false).
+  - new_row: thêm dòng ở cuối bảng, style = style hay gặp nhất của từng cột (không lấy dòng cuối: có thể đang gạch).
+  - Không tô màu đánh dấu (user chốt 02/12/2026); bỏ nền cam cũ / nền trùng màu chữ nếu ô đang có. Phần thay đổi liệt kê
+    trong báo cáo.
 """
 import argparse
 import datetime
@@ -34,8 +37,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
-ORANGE = "FFF4B084"
 HEADERS = ("key", "type", "default", "meaning", "version note", "version")
+OLD_HIGHLIGHT = "F4B084"  # nền cam các bản skill trước (≤ 2.7.0) tô cho ô sửa; user bỏ 02/12/2026
 
 
 def die(msg):
@@ -120,11 +123,28 @@ def runs_of(v):
     return out
 
 
+def fill_rgb(c):
+    """Màu nền của ô ('' nếu không có nền)."""
+    if not c.fill or c.fill.patternType in (None, "none"):
+        return ""
+    rgb = getattr(c.fill.fgColor, "rgb", None)
+    return rgb if isinstance(rgb, str) else "?"
+
+
+def bad_fill(c):
+    """Nền cần bỏ: nền cam của bản skill cũ, hoặc nền trùng màu chữ (file xuất từ Lark hay gán nền = màu chữ,
+    Excel / WPS thấy đen kịt). Nền thật của sheet (vd xám nhạt) thì giữ."""
+    f = fill_rgb(c)[-6:].upper()
+    if not f:
+        return False
+    font = c.font.color.rgb if c.font and c.font.color and isinstance(c.font.color.rgb, str) else ""
+    return f == OLD_HIGHLIGHT or f == font[-6:].upper()
+
+
 def cell_flags(c):
     f = []
-    rgb = str(getattr(c.fill.fgColor, "rgb", "") or "")
-    if rgb.upper().endswith("F4B084"):
-        f.append("cam")
+    if fill_rgb(c):
+        f.append(f"nền cần bỏ #{fill_rgb(c)[-6:]}" if bad_fill(c) else f"nền #{fill_rgb(c)[-6:]}")
     if c.font and c.font.strike:
         f.append("gạch")
     elif any(s for _, s in runs_of(c.value)):
@@ -198,7 +218,6 @@ class Styles:
     def __init__(self, xml):
         self.xml = xml
         self.cache = {}
-        self.orange = None
         self.strike_fonts = {}
 
     def xfs(self):
@@ -212,16 +231,6 @@ class Styles:
         m = re.search(r'fontId="(\d+)"', xf)
         return self.fonts()[int(m.group(1)) if m else 0]
 
-    def orange_fill(self):
-        if self.orange is None:
-            fills = items_of(block(self.xml, "fills").group(2), "fill")
-            hit = next((i for i, f in enumerate(fills) if ORANGE.lower() in f.lower() and "solid" in f), None)
-            if hit is None:
-                self.xml, hit = add_item(self.xml, "fills", '<fill><patternFill patternType="solid">'
-                                         '<fgColor rgb="%s"/><bgColor indexed="64"/></patternFill></fill>' % ORANGE)
-            self.orange = hit
-        return self.orange
-
     def strike_font(self, font_id):
         if font_id not in self.strike_fonts:
             f = self.fonts()[font_id]
@@ -233,14 +242,39 @@ class Styles:
                 self.strike_fonts[font_id] = idx
         return self.strike_fonts[font_id]
 
-    def variant(self, s, strike, highlight):
-        key = (s, strike, highlight)
+    def _rgb(self, tag, items, idx, child):
+        m = re.search(r'<%s\b[^>]*\srgb="([0-9A-Fa-f]{6,8})"' % child, items[idx]) if idx < len(items) else None
+        return m.group(1)[-6:].upper() if m else ""
+
+    def bad_fill_xf(self, head):
+        """xf này có nền cần bỏ (xem bad_fill)?"""
+        fm = re.search(r'fillId="(\d+)"', head)
+        if not fm or fm.group(1) == "0":
+            return False
+        fills = items_of(block(self.xml, "fills").group(2), "fill")
+        f = self._rgb("fills", fills, int(fm.group(1)), "fgColor")
+        if not f or "solid" not in fills[int(fm.group(1))]:
+            return False
+        om = re.search(r'fontId="(\d+)"', head)
+        font = self._rgb("fonts", self.fonts(), int(om.group(1)) if om else 0, "color")
+        return f == OLD_HIGHLIGHT or f == font
+
+    def normal_fill(self, s):
+        """fillId của style s nếu là nền thật, '0' nếu s không nền / nền cần bỏ."""
+        head = re.match(r"<xf\b[^>]*?/?>", self.xfs()[s]).group(0)
+        m = re.search(r'fillId="(\d+)"', head)
+        return "0" if not m or self.bad_fill_xf(head) else m.group(1)
+
+    def variant(self, s, strike, normal_fill="0"):
+        """Style s giữ nguyên (font, cỡ chữ, căn lề, viền, nền thật); nền cam cũ / nền trùng màu chữ thì thay bằng nền
+        thường của cột (normal_fill); gạch chữ nếu strike."""
+        key = (s, strike, normal_fill)
         if key not in self.cache:
             xf = self.xfs()[s]
             head = re.match(r"<xf\b[^>]*?/?>", xf).group(0)
             new_head = head
-            if highlight:
-                new_head = set_attr(set_attr(new_head, "fillId", self.orange_fill()), "applyFill", "1")
+            if self.bad_fill_xf(head):
+                new_head = set_attr(set_attr(new_head, "fillId", normal_fill), "applyFill", "0" if normal_fill == "0" else "1")
             if strike:
                 m = re.search(r'fontId="(\d+)"', head)
                 new_head = set_attr(set_attr(new_head, "fontId", self.strike_font(int(m.group(1)) if m else 0)),
@@ -365,7 +399,7 @@ def resolve_col(cols, c):
 
 def cmd_apply(a):
     plan = json.load(open(a.plan, encoding="utf-8"))
-    edits, highlight = plan.get("edits") or [], plan.get("highlight", True)
+    edits = plan.get("edits") or []
     ws, name = load_ws(a.xlsx, a.sheet)
     hrow, cols = header_map(ws)
     rows, last = data_rows(ws, hrow, cols)
@@ -385,11 +419,17 @@ def cmd_apply(a):
     next_row = last + 1
     tmpl_row = rows[-1] if rows else hrow
 
+    def column_style(col):
+        """Style hay gặp nhất của cột trong các dòng dữ liệu (dòng cuối có thể đang gạch / có nền lạ)."""
+        seen = [sheet.style_of(f"{col}{r}") for r in rows]
+        seen = [x for x in seen if x is not None]
+        return max(set(seen), key=seen.count) if seen else 0
+
     def base_style(ref):
         s = sheet.style_of(ref)
         if s is None:
             col, _ = split_ref(ref)
-            s = sheet.style_of(f"{col}{tmpl_row}") or 0
+            s = column_style(col)
         return s
 
     def write(ref, runs, strike_whole=False, keep_content=False):
@@ -398,7 +438,7 @@ def cmd_apply(a):
         partial = any(flags) and not all(flags)
         if flags and all(flags):
             strike_whole = True  # gạch hết = gạch cả ô bằng font, không cần rich text
-        ns = styles.variant(s, strike_whole, highlight)
+        ns = styles.variant(s, strike_whole, styles.normal_fill(column_style(split_ref(ref)[0])))
         if keep_content:
             m = sheet.get_cell(ref)
             open_tag = re.match(r"<c\b[^>]*?/?>", m.group(0)).group(0) if m else '<c r="%s"/>' % ref
@@ -414,6 +454,10 @@ def cmd_apply(a):
         if "new_row" in e:
             r = next_row
             next_row += 1
+            for c in e["new_row"]:
+                ref0 = f"{resolve_col(cols, c)}{r}"
+                if sheet.style_of(ref0) is not None:   # dòng trống đã định dạng sẵn: lấy style chuẩn của cột
+                    sheet.put_cell(ref0, '<c r="%s" s="%d"/>' % (ref0, column_style(split_ref(ref0)[0])))
             sm = re.search(r'<row\b(?=[^>]*\sr="%d")[^>]*\sspans="([^"]+)"' % tmpl_row, sheet.xml)
             sheet.ensure_row(r, ' spans="%s"' % sm.group(1) if sm else "")
             for c, v in e["new_row"].items():
@@ -475,7 +519,11 @@ def cmd_apply(a):
 
     data["xl/styles.xml"] = styles.xml.encode("utf-8")
     data[spath] = sheet.xml.encode("utf-8")
+    finish(a, infos, data, spath, name, expect, log)
 
+
+def finish(a, infos, data, spath, name, expect, log):
+    """Ghi ra file tạm, kiểm lại; đạt thì sao lưu bản gốc rồi thay file (dry-run thì không ghi)."""
     print(f"Tab '{name}' ({spath}):")
     for l in log:
         print(f"  - {l}")
@@ -484,7 +532,7 @@ def cmd_apply(a):
     with zipfile.ZipFile(tmp.name, "w") as zo:
         for info in infos:
             zo.writestr(info, data[info.filename])
-    problems = verify(a.xlsx, tmp.name, spath, name, expect, highlight)
+    problems = verify(a.xlsx, tmp.name, spath, name, expect)
     if problems:
         os.unlink(tmp.name)
         die("kiểm tra sau khi ghi không đạt, KHÔNG ghi file:\n  " + "\n  ".join(problems))
@@ -501,7 +549,48 @@ def cmd_apply(a):
     print(f"Đã ghi {a.xlsx}\nBản gốc: {backup}")
 
 
-def verify(src, out, spath, name, expect, highlight):
+def cmd_plain(a):
+    """Đưa các ô của tab về style thường: bỏ nền cam của bản skill cũ và nền trùng màu chữ của file xuất (xem
+    bad_fill). Giữ font, gạch, căn lề, nội dung, nền thật của sheet."""
+    ws, name = load_ws(a.xlsx, a.sheet)
+    hrow, cols = header_map(ws)
+    rows, last = data_rows(ws, hrow, cols)
+    with zipfile.ZipFile(a.xlsx) as z:
+        infos = z.infolist()
+        data = {i.filename: z.read(i.filename) for i in infos}
+        spath = sheet_path(z, name)
+    styles = Styles(data["xl/styles.xml"].decode("utf-8"))
+    sheet = Sheet(data[spath].decode("utf-8"))
+    expect, colors = {}, {}
+    letters = sorted(set(cols.values()), key=col_idx)
+    normal = {}
+    for col in letters:
+        seen = [sheet.style_of(f"{col}{r}") for r in rows]
+        seen = [x for x in seen if x is not None]
+        normal[col] = styles.normal_fill(max(set(seen), key=seen.count)) if seen else "0"
+    for r in range(hrow, last + 1):
+        for col in letters:
+            ref = f"{col}{r}"
+            c = ws[ref]
+            m = sheet.get_cell(ref)
+            if not m or not bad_fill(c):
+                continue
+            colors[fill_rgb(c)[-6:]] = colors.get(fill_rgb(c)[-6:], 0) + 1
+            open_tag = re.match(r"<c\b[^>]*?/?>", m.group(0)).group(0)
+            sm = re.search(r'\ss="(\d+)"', open_tag)
+            ns = styles.variant(int(sm.group(1)) if sm else 0, False, normal[col] if r != hrow else "0")
+            sheet.put_cell(ref, m.group(0).replace(open_tag, set_attr(open_tag, "s", ns), 1))
+            expect[ref] = (runs_of(c.value), False)
+    if not expect:
+        print(f"Tab '{name}': không có nền cam cũ hay nền trùng màu chữ, không cần sửa")
+        return
+    data["xl/styles.xml"] = styles.xml.encode("utf-8")
+    data[spath] = sheet.xml.encode("utf-8")
+    log = [f"bỏ nền {len(expect)} ô (dòng {hrow}–{last}): " + ", ".join(f"#{k} × {v}" for k, v in colors.items())]
+    finish(a, infos, data, spath, name, {k: v for k, v in expect.items()}, log)
+
+
+def verify(src, out, spath, name, expect):
     probs = []
     with zipfile.ZipFile(src) as za, zipfile.ZipFile(out) as zb:
         na, nb = [i.filename for i in za.infolist()], [i.filename for i in zb.infolist()]
@@ -537,8 +626,8 @@ def verify(src, out, spath, name, expect, highlight):
         want = "".join(t for t, _ in runs)
         if got != want:
             probs.append(f"{ref}: nội dung đọc lại khác ({got[:40]!r} ≠ {want[:40]!r})")
-        if highlight and "cam" not in cell_flags(c):
-            probs.append(f"{ref}: chưa tô cam")
+        if bad_fill(c):
+            probs.append(f"{ref}: còn nền #{fill_rgb(c)[-6:]} (nền cam cũ / trùng màu chữ)")
         if strike_whole and not (c.font and c.font.strike):
             probs.append(f"{ref}: chưa gạch")
         if any(s for _, s in runs) and not strike_whole and not all(s for _, s in runs):
@@ -562,11 +651,16 @@ def main():
     p.add_argument("--sheet")
     p.add_argument("--label", help='nhãn bản backup, vd "RC v1.3.0"')
     p.add_argument("--dry-run", action="store_true")
+    q = sub.add_parser("plain")
+    q.add_argument("xlsx")
+    q.add_argument("--sheet")
+    q.add_argument("--label", help='nhãn bản backup, vd "bỏ nền"')
+    q.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     a.xlsx = os.path.expanduser(a.xlsx)
     if not os.path.isfile(a.xlsx):
         die(f"không thấy file {a.xlsx}")
-    cmd_dump(a) if a.cmd == "dump" else cmd_apply(a)
+    {"dump": cmd_dump, "apply": cmd_apply, "plain": cmd_plain}[a.cmd](a)
 
 
 if __name__ == "__main__":

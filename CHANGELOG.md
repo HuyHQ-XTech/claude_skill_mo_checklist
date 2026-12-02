@@ -1,5 +1,18 @@
 # CHANGELOG — skill mo-checklist
 
+## 2.8.0 — 2026-12-02
+
+- **Ghi tab Remote config không tô màu đánh dấu nữa** (user chốt 02/12/2026, thay quy tắc tô cam 18/11). Ô ghi dùng
+  style hiện có của sheet, để copy lên file thật không phải chỉnh style. Phần thay đổi liệt kê trong báo cáo.
+  - Dòng mới lấy style hay gặp nhất của từng cột, không lấy dòng cuối (có thể đang gạch, hoặc có nền lạ).
+  - Nền cần bỏ: nền cam `#F4B084` của bản cũ, và nền trùng màu chữ. Thay bằng nền thường của cột, nền thật thì giữ.
+  - Vì sao trước đó thấy nền đen: file xuất từ Lark gán nền `#0A0A0A` (trùng màu chữ) cho mọi ô dữ liệu, có từ trước
+    khi skill ghi (A047), nên mở Excel / WPS thấy đen.
+- **`rc_sheet.py plain`**: dọn nền cần bỏ ở cả tab, giữ font, gạch, nội dung, nền thật. Thử trên bản sao:
+  - A047: bỏ 164 ô nền đen + 111 ô nền cam;
+  - A050: chỉ bỏ 21 ô nền cam, giữ nền xám `#F6F6F6`.
+- `rc_sheet.py dump` đánh dấu `nền cần bỏ`; `qc-docs` chạy `plain` trước khi ghi nếu có.
+
 ## 2.7.0 — 2026-12-02
 
 - `qc-docs` thêm **bước 0: checklist trước khi gửi QC** (`scripts/qc_checks.py`):

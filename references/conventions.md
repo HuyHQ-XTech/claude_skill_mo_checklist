@@ -251,10 +251,17 @@ checklist PO của app, tab "Remote config", cột Key · Type · Default · Mea
   - Version tách từ nhánh cũ hơn (không chứa commit của version liền trước; kiểm bằng
     `git merge-base --is-ancestor`): key / field của version liền trước mà version này không có cũng gạch, Version note
     ghi `vX: không có (tách từ vY)`.
-- **Đánh dấu:** dòng mới và ô đã sửa tô nền cam (`#F4B084`) để PO thấy phần thay đổi (user yêu cầu 18/11/2026).
+- **Style: dùng style hiện có của sheet, không tô màu đánh dấu** (user chốt 02/12/2026, thay quy tắc tô cam 18/11).
+  - Lý do: user copy ô từ file này lên file thật (Lark); có màu đánh dấu thì phải chỉnh lại style.
+  - Ô sửa giữ style của chính ô đó. Dòng mới lấy style hay gặp nhất của từng cột, không lấy dòng cuối (có thể đang
+    gạch).
+  - Nền cần bỏ, kể cả ô đang có sẵn: nền cam `#F4B084` của các bản skill cũ, và nền trùng màu chữ. File xuất từ Lark hay
+    gán nền = màu chữ (A047: `#0A0A0A` cho mọi ô dữ liệu), mở Excel / WPS thấy đen kịt. Nền thật của sheet (vd xám nhạt
+    `#F6F6F6` ở A050) thì giữ. `rc_sheet.py plain` dọn các nền này cho cả tab.
+  - Phần thay đổi liệt kê trong báo cáo cho user / PO thay cho tô màu.
 
 **Ghi file `.xlsx`: dùng `scripts/rc_sheet.py`.** Script đã gói các luật bên dưới.
-- `rc_sheet.py dump <file>`: in các dòng (số dòng, key, cờ `cam` / `gạch` / `gạch 1 phần`). Thêm
+- `rc_sheet.py dump <file>`: in các dòng (số dòng, key, cờ `nền` / `nền cần bỏ` / `gạch` / `gạch 1 phần`). Thêm
   `--key <k> --full` để xem đủ nội dung ô, đoạn gạch hiện dạng `~~…~~`.
 - `rc_sheet.py apply <file> <plan.json> --label "RC vX" [--dry-run]`. Plan là danh sách thao tác:
   - `append` nối "; …" vào ô, giữ đoạn đang gạch;
@@ -263,6 +270,8 @@ checklist PO của app, tab "Remote config", cột Key · Type · Default · Mea
   - `new_row` thêm dòng cuối bảng.
 
   Định dạng plan ghi ở đầu file script.
+- `rc_sheet.py plain <file> --label "bỏ nền"`: dọn nền cần bỏ ở cả tab (nền cam cũ, nền trùng màu chữ); giữ font,
+  gạch, căn lề, nội dung, nền thật.
 - Script không ghi file nếu kiểm sau khi ghi không đạt. Lỗi thì sửa plan, đừng sửa tay XML. Chỉ sửa tay khi script
   không làm được, và vẫn theo các luật dưới.
 
@@ -271,7 +280,8 @@ Luật ghi file (script đã làm theo; cần biết khi sửa tay):
 - Không lưu lại file bằng openpyxl: nó làm mất ảnh, comment, threaded comment, metadata. Sửa thẳng XML của đúng sheet
   trong zip:
   - giá trị ghi dạng inline string; đoạn gạch là rich text run có `<strike/>`;
-  - style nền cam = clone `xf` của ô kèm 1 `fill` mới trong `styles.xml`; gạch cả ô = clone font kèm `<strike/>`;
+  - giữ `xf` của ô; nền cần bỏ thì clone `xf` với `fillId` = nền thường của cột (hoặc 0); gạch cả ô = clone font kèm
+    `<strike/>`;
   - các entry khác của zip giữ nguyên từng byte.
 - Tìm dòng bằng mọi thứ tự thuộc tính: thẻ `row` có thể mang `ht` / `customHeight` trước `r`. Tìm thiếu thì tạo dòng
   trùng, Excel báo file lỗi (đã gặp 18/11 ở A049). Thẻ `sheet` / `Relationship` có file viết dạng không tự đóng.
