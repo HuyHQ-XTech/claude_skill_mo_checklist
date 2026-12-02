@@ -150,6 +150,8 @@ với package đang có cùng vai trò.
 - Giả mạo cảnh báo/thông báo hệ thống (MO-87), hoặc ẩn đường gỡ app thật ở màn uninstall.
 - Bật lại full-screen intent mà không hỏi user, hoặc spam để lách giới hạn của Android.
 - Commit/push, đổi RC trên Firebase, ghi vào sheet MO/Product Hub khi user chưa đồng ý.
+- Commit message (khi user bảo commit, ở repo app hay repo skill): **1 dòng tiếng Anh**, không thêm dòng tác giả
+  (`Co-Authored-By`, "Generated with …"). Commit đứng tên người code theo `git config` sẵn có. User chốt 02/12/2026.
 
 ## 5. Khi app chuẩn A013 thay đổi
 

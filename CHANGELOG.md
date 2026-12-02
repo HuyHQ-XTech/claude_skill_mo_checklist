@@ -1,5 +1,11 @@
 # CHANGELOG — skill mo-checklist
 
+## 2.8.1 — 2026-12-02
+
+- **Commit message: 1 dòng tiếng Anh, không dòng tác giả** (`Co-Authored-By`, "Generated with …"), áp dụng khi user
+  bảo commit, cả repo app lẫn repo skill (user chốt 02/12/2026). Ghi ở `conventions.md` §4, SKILL.md (luật 4, qc-docs
+  bước 0), README (phát hành), CONTRIBUTING (bước 6).
+
 ## 2.8.0 — 2026-12-02
 
 - **Ghi tab Remote config không tô màu đánh dấu nữa** (user chốt 02/12/2026, thay quy tắc tô cam 18/11). Ô ghi dùng

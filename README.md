@@ -254,8 +254,9 @@ mo-checklist/
 5. Chạy `python3 scripts/ci_check.py` (phải ✅), rồi commit + push lên `main`, hoặc merge PR của người
    đóng góp:
    ```bash
-   git add -A && git commit -m "mo-checklist x.y.z: <tóm tắt>" && git push
+   git add -A && git commit -m "mo-checklist x.y.z: <one-line English summary>" && git push
    ```
+   Commit message 1 dòng tiếng Anh, không thêm dòng tác giả (`Co-Authored-By`…).
 
 ### Khi MO gửi sheet checklist mới
 

@@ -5,7 +5,7 @@ description: Làm / kiểm tra MO checklist (tactic Monetization) cho các app A
 
 # mo-checklist — làm MO checklist đồng bộ cho các app Android xTech
 
-Phiên bản **2.8.0** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
+Phiên bản **2.8.1** (2026-12-02) — thay đổi ghi ở `CHANGELOG.md`. Skill phân phối qua git: `/mo-checklist update` để
 kéo bản mới (xem `README.md`).
 
 Trước đây mỗi app tự làm MO checklist theo một kiểu, mỗi ticket lại "Ref" một app khác. Skill này là
@@ -243,7 +243,7 @@ Chạy trong repo app, trên nhánh của version. Không commit, không ghi Fir
      `POST "https://share.allconverters.org…` (user chốt 02/12/2026; A013 đã dùng).
      - Mẫu commit: A047 `e95c497`, message `<version> ci: upload builds to share.allconverters.org instead of localhost`.
        Commit này sửa đúng dòng đó ở mọi workflow, kể cả `build-aab-old.yml`.
-     - Chỉ commit khi user bảo. Chỉ đưa file workflow vào commit (`git commit -- .github/workflows`), không kéo theo
+     - Chỉ commit khi user bảo; message 1 dòng tiếng Anh như mẫu, không dòng tác giả. Chỉ đưa file workflow vào commit (`git commit -- .github/workflows`), không kéo theo
        thay đổi khác đang stage. Push để CI build lại.
      - Nhánh đang có commit chưa push của người khác (`git log @{u}..HEAD`): hỏi user trước khi push, vì push sẽ đẩy
        luôn commit đó.
@@ -379,7 +379,8 @@ và cập nhật, chép vào đây sẽ lỗi thời. Lúc chạy luôn đọc b
    - Không đổi kiểu hay đơn vị của key đã phát hành.
    - Theo kiểu app đang dùng: key phẳng hay JSON nhóm; `splash_next` hay `splashNext`.
 3. **SDK-first**; không tự bump SDK; không migrate SDK trong task MO.
-4. **Không commit/push**; không chạm sheet MO / Product Hub / Firebase khi chưa hỏi user.
+4. **Không commit/push**; không chạm sheet MO / Product Hub / Firebase khi chưa hỏi user. User bảo commit thì message
+   **1 dòng tiếng Anh**, không dòng tác giả / `Co-Authored-By` (`references/conventions.md` §4).
 5. **Không chép secret:** license/AES key của SDK, AppsFlyer key, Adjust token, ad unit ID thật, Facebook
    token, `.figma-token`.
 6. **Không chép lỗi đã biết của A013**, vd set consent Firebase luôn GRANTED (`App.initFCM`). Recipe

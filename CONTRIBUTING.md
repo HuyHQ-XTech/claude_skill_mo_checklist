@@ -77,9 +77,11 @@ python3 scripts/ci_check.py           # phải ra ✅ CI đạt
 
 ```bash
 git add -A
-git commit -m "MO-72: <tóm tắt>"
+git commit -m "MO-72: <one-line English summary>"
 git push -u origin <tên-bạn>/<việc>
 ```
+
+Commit message 1 dòng tiếng Anh, không thêm dòng tác giả (`Co-Authored-By`, "Generated with …").
 
 Lên GitHub bấm **Compare & pull request**, điền mẫu PR có sẵn. Người bảo trì được tự động gán review.
 
